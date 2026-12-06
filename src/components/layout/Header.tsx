@@ -47,6 +47,32 @@ export function Header() {
             );
           })}
         </nav>
+
+        <Link
+          href="/search"
+          data-tv-focus
+          aria-label="Search movies and TV shows"
+          title="Search"
+          className={`ml-auto flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-[15px] font-semibold whitespace-nowrap transition-colors sm:px-4 sm:text-base ${
+            pathname === "/search" || pathname.startsWith("/search/")
+              ? "border-white bg-white text-black"
+              : "border-white/25 bg-white/10 text-white hover:bg-white/20"
+          }`}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            className="size-5"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.8-3.8" />
+          </svg>
+          Search
+        </Link>
       </div>
     </header>
   );
