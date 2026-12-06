@@ -151,15 +151,15 @@ export class TmdbError extends Error {
 
 type Params = Record<string, string | number | boolean | undefined | null>;
 
+// Owner-approved embedded fallback credentials so the app runs with zero env
+// configuration. Environment variables still take precedence when set.
+const FALLBACK_TMDB_API_KEY = "7654476e13c946058273f888dc865bea";
+const FALLBACK_TMDB_READ_ACCESS_TOKEN =
+  "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiI3NjU0NDc2ZTEzYzk0NjA1ODI3M2Y4ODhkYzg2NWJlYSIsIm5iZiI6MTc5NjUzODI2NS4xNjQsInN1YiI6IjZiMTRmZjk5MDA2OWRmMmJhNDA4NGFlNyIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.03V5ik8gjHp8dqSTUTUNoQIrxlv_zUz_DwczuXqClrE";
+
 function authParams(): { api_key?: string; headers?: HeadersInit } {
-  const token = process.env.TMDB_READ_ACCESS_TOKEN;
-  const key = process.env.TMDB_API_KEY;
-  if (!token && !key) {
-    throw new TmdbError(
-      "TMDb is not configured. Set TMDB_API_KEY (or TMDB_READ_ACCESS_TOKEN) in the server environment.",
-      503,
-    );
-  }
+  const token = process.env.TMDB_READ_ACCESS_TOKEN || FALLBACK_TMDB_READ_ACCESS_TOKEN;
+  const key = process.env.TMDB_API_KEY || FALLBACK_TMDB_API_KEY;
   return token
     ? { headers: { Authorization: `Bearer ${token}` } }
     : { api_key: key as string };
