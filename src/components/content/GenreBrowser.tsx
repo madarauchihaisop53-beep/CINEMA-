@@ -19,6 +19,22 @@ export function GenreBrowser() {
   const [error, setError] = useState<string | null>(null);
   const reqId = useRef(0);
 
+  // Deep-link support: /genres?type=movie&genre=28 opens that tab + genre.
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const type = params.get("type");
+      const genre = Number(params.get("genre"));
+      if (type === "movie" || type === "tv") setMediaType(type);
+      const list = type === "tv" ? TV_GENRES : MOVIE_GENRES;
+      if (Number.isFinite(genre) && genre > 0 && list.some((g) => g.id === genre)) {
+        setGenreId(genre);
+      }
+    } catch {
+      /* keep defaults */
+    }
+  }, []);
+
   const genres = mediaType === "movie" ? MOVIE_GENRES : TV_GENRES;
 
   const load = useCallback(

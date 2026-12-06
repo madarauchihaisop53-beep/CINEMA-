@@ -231,6 +231,9 @@ export const getTopRatedTv = (page = 1) =>
 export const getOnTheAirTv = (page = 1) =>
   tmdbFetch<TmdbPaged<TmdbListResult>>("/tv/on_the_air", { page });
 
+export const getAiringTodayTv = (page = 1) =>
+  tmdbFetch<TmdbPaged<TmdbListResult>>("/tv/airing_today", { page });
+
 export const searchMulti = (query: string, page = 1) =>
   tmdbFetch<TmdbPaged<TmdbListResult>>("/search/multi", { query, page, include_adult: false }, 300);
 
@@ -267,6 +270,13 @@ export const discoverTv = (p: DiscoverParams = {}) =>
     ...discoverParams(p),
     ...(p.year ? { first_air_date_year: p.year } : {}),
   }, 600);
+
+/** Anime = Animation genre (16) with Japanese original language — real TMDb discover. */
+export const getAnimeSeries = (page = 1, sortBy = "popularity.desc") =>
+  discoverTv({ genres: "16", language: "ja", sortBy, page });
+
+export const getAnimeMovies = (page = 1, sortBy = "popularity.desc") =>
+  discoverMovies({ genres: "16", language: "ja", sortBy, page });
 
 export const getMovieDetails = (id: number | string) =>
   tmdbFetch<TmdbMovieDetails>(`/movie/${id}`);

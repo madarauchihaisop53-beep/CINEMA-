@@ -32,11 +32,12 @@ export function Footer() {
           </p>
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
-          <Link href="/movies/trending" className="hover:text-white">Trending</Link>
-          <Link href="/movies/popular" className="hover:text-white">Popular</Link>
-          <Link href="/genres" className="hover:text-white">Genres</Link>
-          <Link href="/watchlist" className="hover:text-white">My List</Link>
-          <Link href="/search" className="hover:text-white">Search</Link>
+          <Link href="/movies/trending" data-tv-focus className="rounded hover:text-white">Trending</Link>
+          <Link href="/movies/popular" data-tv-focus className="rounded hover:text-white">Popular</Link>
+          <Link href="/anime" data-tv-focus className="rounded hover:text-white">Anime</Link>
+          <Link href="/genres" data-tv-focus className="rounded hover:text-white">Genres</Link>
+          <Link href="/watchlist" data-tv-focus className="rounded hover:text-white">My List</Link>
+          <Link href="/search" data-tv-focus className="rounded hover:text-white">Search</Link>
         </nav>
       </div>
     </footer>

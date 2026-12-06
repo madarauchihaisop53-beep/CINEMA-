@@ -80,10 +80,26 @@ const KEYS = {
   watchlist: "cinema-plus:watchlist",
   progress: "cinema-plus:progress",
   settings: "cinema-plus:player-settings",
+  privacy: "cinema-plus:privacy-shield",
 } as const;
 
 /** Cross-component notification (storage events only fire across tabs). */
 export const LIBRARY_CHANGED_EVENT = "cinema-plus:library-changed";
+
+/* ---------------------------- Privacy shield ---------------------------- */
+
+/**
+ * Privacy Shield preference. ON by default — including for first-time
+ * visitors (only an explicit "off" turns it off).
+ */
+export function getPrivacyShieldEnabled(): boolean {
+  return (storage()?.getItem(KEYS.privacy) ?? "on") !== "off";
+}
+
+export function setPrivacyShieldEnabled(enabled: boolean): void {
+  storage()?.setItem(KEYS.privacy, enabled ? "on" : "off");
+  notify();
+}
 
 export function progressKey(ref: NxshaMediaRef): string {
   return ref.type === "movie" ? `movie:${ref.id}` : `tv:${ref.id}:${ref.season}:${ref.episode}`;

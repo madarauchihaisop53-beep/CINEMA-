@@ -144,7 +144,7 @@ export function WatchShell(props: WatchShellProps) {
           <button
             data-tv-focus
             onClick={() => router.push(detailsHref)}
-            className="rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 font-semibold text-white hover:bg-white/20"
+            className="glass rounded-xl px-4 py-2.5 font-semibold text-white hover:bg-white/20"
           >
             ← Back
           </button>
@@ -183,7 +183,7 @@ export function WatchShell(props: WatchShellProps) {
                 data-tv-focus
                 disabled={!nav?.prev}
                 onClick={() => nav?.prev && goEpisode(nav.prev.season, nav.prev.episode)}
-                className="rounded-xl border border-white/15 bg-white/10 px-5 py-3 font-semibold text-white hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-35"
+                className="glass rounded-xl px-5 py-3 font-semibold text-white hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-35"
               >
                 ◀ Previous episode
               </button>
@@ -198,7 +198,7 @@ export function WatchShell(props: WatchShellProps) {
               <button
                 data-tv-focus
                 onClick={() => setDrawer(drawer === "episodes" ? null : "episodes")}
-                className="rounded-xl border border-white/15 bg-white/10 px-5 py-3 font-semibold text-white hover:bg-white/20"
+                className="glass rounded-xl px-5 py-3 font-semibold text-white hover:bg-white/20"
               >
                 ☰ Episodes
               </button>
@@ -207,14 +207,14 @@ export function WatchShell(props: WatchShellProps) {
           <button
             data-tv-focus
             onClick={toggleFullscreen}
-            className="rounded-xl border border-white/15 bg-white/10 px-5 py-3 font-semibold text-white hover:bg-white/20"
+            className="glass rounded-xl px-5 py-3 font-semibold text-white hover:bg-white/20"
           >
             ⛶ Fullscreen
           </button>
           <button
             data-tv-focus
             onClick={() => setDrawer(drawer === "settings" ? null : "settings")}
-            className="rounded-xl border border-white/15 bg-white/10 px-5 py-3 font-semibold text-white hover:bg-white/20"
+            className="glass rounded-xl px-5 py-3 font-semibold text-white hover:bg-white/20"
           >
             ⚙️ Player settings
           </button>
@@ -223,7 +223,7 @@ export function WatchShell(props: WatchShellProps) {
             target="_blank"
             rel="noopener noreferrer"
             data-tv-focus
-            className="rounded-xl border border-white/10 px-5 py-3 text-sm font-semibold text-zinc-300 hover:bg-white/10 hover:text-white"
+            className="glass rounded-xl px-5 py-3 text-sm font-semibold text-zinc-300 hover:bg-white/10 hover:text-white"
           >
             Download options ↗
           </a>
@@ -246,7 +246,7 @@ export function WatchShell(props: WatchShellProps) {
             onClick={() => setDrawer(null)}
             className="absolute inset-0 bg-black/70"
           />
-          <aside className="drawer-in relative flex h-full w-full max-w-[520px] flex-col overflow-y-auto border-l border-white/10 bg-ink-2 p-5">
+          <aside className="drawer-in relative flex h-full w-full max-w-[520px] flex-col overflow-y-auto border-l border-white/10 bg-ink-2/95 backdrop-blur-xl p-5">
             <div className="mb-4 flex items-center justify-between gap-4">
               <h2 className="text-display text-3xl text-white">
                 {drawer === "episodes" ? "Episodes" : "Player settings"}
@@ -254,7 +254,7 @@ export function WatchShell(props: WatchShellProps) {
               <button
                 data-tv-focus
                 onClick={() => setDrawer(null)}
-                className="rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 font-semibold text-white hover:bg-white/20"
+                className="glass rounded-xl px-4 py-2.5 font-semibold text-white hover:bg-white/20"
               >
                 ✕ Close
               </button>

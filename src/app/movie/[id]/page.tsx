@@ -74,7 +74,7 @@ export default async function MovieDetailsPage({ params }: Props) {
 
         <div className="relative mx-auto flex w-full max-w-[1800px] flex-col gap-8 px-4 pt-12 pb-10 sm:px-6 lg:flex-row lg:px-10 lg:pt-16">
           {/* Poster */}
-          <div className="relative mx-auto aspect-[2/3] w-52 shrink-0 overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/60 sm:w-64 lg:mx-0 lg:w-72">
+          <div className="relative mx-auto aspect-[2/3] w-52 shrink-0 overflow-hidden rounded-2xl ring-1 ring-white/12 shadow-2xl shadow-black/60 sm:w-64 lg:mx-0 lg:w-72">
             {poster ? (
               <Image src={poster} alt={movie.title} fill priority sizes="288px" className="object-cover" />
             ) : (
@@ -89,16 +89,16 @@ export default async function MovieDetailsPage({ params }: Props) {
 
             <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold text-zinc-200">
               {movie.vote_average > 0 && (
-                <span className="rounded-md bg-amber-400/15 px-2.5 py-1 text-amber-300">
+                <span className="glass rounded-full px-3 py-1 text-amber-300">
                   ★ {formatRating(movie.vote_average)}
                 </span>
               )}
-              <span className="rounded-md bg-white/10 px-2.5 py-1">{yearOf(movie) || "TBA"}</span>
-              <span className="rounded-md bg-white/10 px-2.5 py-1">{formatRuntime(movie.runtime)}</span>
-              <span className="rounded-md bg-white/10 px-2.5 py-1 uppercase">{movie.original_language}</span>
-              {movie.status && <span className="rounded-md bg-white/10 px-2.5 py-1">{movie.status}</span>}
+              <span className="glass rounded-full px-3 py-1">{yearOf(movie) || "TBA"}</span>
+              <span className="glass rounded-full px-3 py-1">{formatRuntime(movie.runtime)}</span>
+              <span className="glass rounded-full px-3 py-1 uppercase">{movie.original_language}</span>
+              {movie.status && <span className="glass rounded-full px-3 py-1">{movie.status}</span>}
               {movie.genres.map((g) => (
-                <span key={g.id} className="rounded-md bg-white/10 px-2.5 py-1">
+                <span key={g.id} className="glass rounded-full px-3 py-1">
                   {g.name}
                 </span>
               ))}

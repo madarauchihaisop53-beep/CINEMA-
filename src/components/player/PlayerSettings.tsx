@@ -9,6 +9,7 @@ import { PlayerSettings as Settings } from "@/lib/storage";
 import { NXSHA_COLORS, NXSHA_SERVERS } from "@/lib/nxsha";
 import { LANGUAGE_OPTIONS } from "@/lib/constants";
 import { Select, Toggle } from "@/components/ui/Select";
+import { PrivacyToggle } from "@/components/privacy/PrivacyToggle";
 
 export function PlayerSettingsPanel({
   settings,
@@ -19,6 +20,10 @@ export function PlayerSettingsPanel({
 }) {
   return (
     <div className="flex flex-col gap-3 pb-8">
+      <p className="eyebrow">Privacy</p>
+      <PrivacyToggle compact />
+
+      <p className="eyebrow mt-2">Playback</p>
       <Toggle
         label="Autoplay"
         description="Skip the initial Play click (browsers may still require muted)."
@@ -116,7 +121,7 @@ export function PlayerSettingsPanel({
             disableAppAd: false,
           })
         }
-        className="mt-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3 font-semibold text-zinc-200 hover:bg-white/10"
+        className="mt-2 glass rounded-xl px-4 py-3 font-semibold text-zinc-200 hover:bg-white/10"
       >
         Reset to defaults
       </button>

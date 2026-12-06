@@ -31,14 +31,17 @@ export function MediaRow({
 
   return (
     <section className="relative">
-      <div className="mb-3 flex items-end justify-between gap-4 px-4 sm:px-6 lg:px-10">
-        <h2 className="text-display text-2xl text-white sm:text-3xl">{title}</h2>
+      <div className="mb-3.5 flex items-end justify-between gap-4 px-4 sm:px-6 lg:px-10">
+        <h2 className="text-display text-2xl text-white sm:text-3xl">
+          <span className="mr-3 inline-block h-4 w-[3px] translate-y-[1px] rounded-full bg-accent align-middle" aria-hidden />
+          {title}
+        </h2>
         <div className="flex items-center gap-2">
           {seeAllHref && (
             <Link
               href={seeAllHref}
               data-tv-focus
-              className="rounded-lg px-3 py-1.5 text-sm font-semibold text-zinc-300 hover:bg-white/10 hover:text-white"
+              className="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-sm font-semibold text-zinc-300 hover:bg-white/12 hover:text-white"
             >
               See all →
             </Link>
@@ -47,7 +50,7 @@ export function MediaRow({
             data-tv-focus
             aria-label={`Scroll ${title} left`}
             onClick={() => scrollBy(-1)}
-            className="hidden h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:flex"
+            className="glass hidden h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/16 sm:flex"
           >
             ◀
           </button>
@@ -55,7 +58,7 @@ export function MediaRow({
             data-tv-focus
             aria-label={`Scroll ${title} right`}
             onClick={() => scrollBy(1)}
-            className="hidden h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:flex"
+            className="glass hidden h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/16 sm:flex"
           >
             ▶
           </button>

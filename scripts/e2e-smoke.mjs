@@ -51,7 +51,7 @@ async function goto(page, url) {
 
 const ROUTES = [
   "/", "/movies", "/movies/trending", "/movies/popular", "/movies/top-rated", "/movies/latest",
-  "/tv", "/tv/popular", "/tv/top-rated", "/genres", "/search",
+  "/tv", "/tv/popular", "/tv/top-rated", "/anime", "/anime/tv", "/anime/movies", "/genres", "/search",
   "/movie/550", "/tv/1399",
   "/watch/movie/550", "/watch/tv/1399/1/1",
   "/watchlist", "/continue-watching", "/recently-watched",
@@ -118,7 +118,8 @@ async function main() {
     const down = await activeInfo(page);
     check("ArrowDown moves focus to another row", !!down && down.focusable, down?.href ?? "none");
 
-    // OK selects the focused title → details page
+    // OK selects the focused title → details page (refocus the card deterministically)
+    await page.locator("a.poster-card").first().focus();
     await press(page, "Enter", 1500);
     const url = page.url();
     check("OK/Enter opens the focused title", /\/(movie|tv)\//.test(url), url);
@@ -189,16 +190,84 @@ async function main() {
     await ctx.close();
   }
 
-  /* ---------- 5. screenshots ---------- */
+  /* ---------- 5. privacy shield + settings ---------- */
+  {
+    const { ctx, page } = await newPage(browser, { width: 1440, height: 900 });
+    await goto(page, BASE + "/");
+
+    // Settings dialog opens with the "S" shortcut and shows the Privacy toggle.
+    await press(page, "s");
+    const dialogVisible = await page.getByRole("dialog", { name: "Settings" }).isVisible().catch(() => false);
+    const toggle = page.getByRole("switch", { name: "Toggle Privacy Shield" });
+    const toggleVisible = await toggle.isVisible().catch(() => false);
+    check("settings dialog opens with S and shows Privacy Shield toggle", dialogVisible && toggleVisible, `dialog=${dialogVisible} toggle=${toggleVisible}`);
+
+    // Enabled by default (first-time visitor, empty storage).
+    const initiallyOn = await toggle.getAttribute("aria-checked");
+    check("privacy shield is ON by default for first-time visitors", initiallyOn === "true", `aria-checked=${initiallyOn}`);
+
+    // Non-user-gesture window.open is blocked while the shield is ON.
+    const blocked = await page.evaluate(() => {
+      try {
+        Object.defineProperty(navigator, "userActivation", {
+          value: { isActive: false, hasBeenActive: false },
+          configurable: true,
+        });
+      } catch {
+        /* older engines fall back to the 2.5s gesture window */
+      }
+      const w = window.open("https://example.com/popup-test", "_blank");
+      const blockedNow = w === null;
+      if (w) w.close?.();
+      return blockedNow;
+    });
+    check("pop-ups without a user gesture are blocked while shield is ON", blocked, `blocked=${blocked}`);
+
+    // Suspicious external link triggers the confirmation dialog.
+    await page.evaluate(() => {
+      const a = document.createElement("a");
+      a.href = "https://vercel.com@evil.example/";
+      a.textContent = "x";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+    await page.waitForTimeout(600);
+    const suspicious = await page
+      .getByRole("dialog", { name: "Suspicious destination" })
+      .isVisible()
+      .catch(() => false);
+    check("suspicious external links require confirmation", suspicious, `shown=${suspicious}`);
+    if (suspicious) {
+      await page.getByRole("button", { name: "Stay on CINEMA+" }).click();
+      await page.waitForTimeout(300);
+    }
+
+    // Toggle OFF persists to localStorage; back ON persists too.
+    await toggle.click();
+    await page.waitForTimeout(300);
+    const offState = await page.evaluate(() => window.localStorage.getItem("cinema-plus:privacy-shield"));
+    await toggle.click();
+    await page.waitForTimeout(300);
+    const onState = await page.evaluate(() => window.localStorage.getItem("cinema-plus:privacy-shield"));
+    check("privacy preference persists in localStorage (off → on)", offState === "off" && onState === "on", `off=${offState} on=${onState}`);
+
+    await press(page, "Escape");
+    await ctx.close();
+  }
+
+  /* ---------- 6. screenshots ---------- */
   const shots = [
     ["home-tv-1920.png", { width: 1920, height: 1080 }, "/", 2500],
     ["movie-details-tv-1920.png", { width: 1920, height: 1080 }, "/movie/550", 2000],
     ["tv-details-tv-1920.png", { width: 1920, height: 1080 }, "/tv/1399", 2500],
     ["watch-tv-1920.png", { width: 1920, height: 1080 }, "/watch/tv/1399/1/1", 4000],
     ["genres-tv-1920.png", { width: 1920, height: 1080 }, "/genres", 2500],
+    ["anime-tv-1920.png", { width: 1920, height: 1080 }, "/anime", 2500],
     ["home-desktop-1440.png", { width: 1440, height: 900 }, "/", 2500],
     ["search-mobile-390.png", { width: 390, height: 844 }, "/search", 2500],
     ["home-mobile-390.png", { width: 390, height: 844 }, "/", 2500],
+    ["home-android-412.png", { width: 412, height: 915 }, "/", 2500],
     ["focus-nav-tv-1920.png", { width: 1920, height: 1080 }, "/", 2500],
   ];
   for (const [file, viewport, route, settle] of shots) {

@@ -25,7 +25,7 @@ navigation, and responsive desktop (1440) / mobile (390) renders.
 
 | # | Requirement | Where |
 | --- | --- | --- |
-| 1 | Home page with hero banner + featured content | `/` (hero + 7 curated rows + library rows) |
+| 1 | Home page with hero banner + featured content | `/` (hero + 10 curated rows + genre chips + library rows) |
 | 2 | Trending movies | `/movies/trending` |
 | 3 | Popular movies | `/movies/popular` |
 | 4 | Top-rated movies | `/movies/top-rated` |
@@ -40,8 +40,28 @@ navigation, and responsive desktop (1440) / mobile (390) renders.
 | 13 | Personal watchlist | `/watchlist` (add/remove, clear) |
 | 14 | Continue watching | `/continue-watching` |
 | 15 | Recently watched | `/recently-watched` |
+| 16 | Anime hub (series + films) | `/anime`, `/anime/tv`, `/anime/movies` (TMDb discover: Animation + Japanese original language) |
+| 17 | Privacy Shield (ON by default) | Settings ⚙ toggle; persisted in `cinema-plus:privacy-shield` |
 
 Plus: `/movies` collection hub, loading/error/404 states, footer with TMDb/Nxsha attribution.
+
+## Privacy Shield
+
+A default-on, per-visitor privacy layer (toggle in **Settings ⚙** or the player settings panel;
+preference stored in `localStorage`):
+
+- **Tracker blocking** — `fetch`/`XMLHttpRequest`/`sendBeacon`/`EventSource` requests from our own
+  document to a curated snapshot of EasyPrivacy + DuckDuckGo Tracker Radar tracking domains are
+  dropped. First-party, TMDb and Nxsha hosts are always allowed.
+- **Pop-up shield** — `window.open` without a real user gesture (or pointing at a suspicious
+  destination) is blocked with a toast.
+- **External navigation guard** — suspicious destinations (non-https, IP hosts, `user@host` tricks,
+  punycode/homograph bait, phishing keyword patterns) require explicit confirmation before leaving;
+  every new-tab link is forced to `rel="noopener noreferrer"`.
+
+**Boundaries (by design):** protections apply only to CINEMA+ pages. The Nxsha player iframe is
+cross-origin and is never modified, injected into, or stripped of its advertising — the shield does
+not attempt to interfere with third-party ad delivery inside the player.
 
 ## Nxsha integration (the central playback service)
 
@@ -122,7 +142,7 @@ cinema-plus/
 │   └── genres.ts  map.ts  format.ts  constants.ts  back.ts  client-api.ts
 ├── src/hooks/                    # useRemoteNav, useLibrary (useSyncExternalStore), useDebounced
 ├── src/components/               # layout/ ui/ content/ player/
-└── src/lib/*.test.ts             # Vitest unit tests (35)
+└── src/lib/*.test.ts             # Vitest unit tests (39)
 ```
 
 **Stack:** Next.js 16 (App Router, Turbopack) · TypeScript · Tailwind CSS v4 · React 19 · Vitest.
@@ -134,16 +154,18 @@ in-memory cache, 429 handling). Verified: no key bytes appear in any client bund
 
 ## Testing performed
 
-- `npm test` — **35/35 unit tests pass**: Nxsha URL generation (all documented params, ISO 639-1
+- `npm test` — **39/39 unit tests pass**: Privacy Shield URL/tracker rules, Nxsha URL generation (all documented params, ISO 639-1
   validation, history IDs, unplayable IDs), storage (progress/continue/recent/watchlist/settings),
   spatial navigation geometry, TMDb→card mapping, formatters.
 - `npm run build` — production build passes (17 routes) with TypeScript checks.
 - `npm run lint` — 0 errors, 0 warnings.
-- `node scripts/e2e-smoke.mjs` — **22/22 Playwright E2E checks pass** against the production server:
+- `node scripts/e2e-smoke.mjs` — **29/29 Playwright E2E checks pass** against the production server:
   all 18 routes render with zero console errors or failed requests; TV remote flow (arrow focus
   movement, OK opens titles, Back returns — including deep links staying inside the app and drawers
   consuming Back first); instant search; watchlist persistence; and the Nxsha iframe loading a real
-  embed URL with history callbacks enabled. Generates the responsive screenshots in `docs/preview/`.
+  embed URL with history callbacks enabled, Privacy Shield (default-on toggle, pop-up blocking, suspicious-link
+  confirmation, localStorage persistence) and the Settings dialog. Generates the responsive screenshots in `docs/preview/`
+  (TV 1920, desktop 1440, Android 412, mobile 390).
 - Live integration: every page route returns 200 (404 page works), `/api/tmdb/*` returns real data
   (trending, search, discover, details, seasons) and rejects blocked paths/IDs, Nxsha embed URLs for
   movie/TV/IMDb IDs and the history SDK all respond 200, cast/episode data renders on details pages.

@@ -31,15 +31,22 @@ export const LANGUAGE_OPTIONS: { code: string; label: string }[] = [
 export interface NavItem {
   href: string;
   label: string;
+  /** Icon key resolved by the Header. */
+  icon?: "home" | "film" | "tv" | "anime" | "grid";
   match?: (pathname: string) => boolean;
 }
 
+/** Primary navigation — the five core destinations. */
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Home" },
-  { href: "/movies", label: "Movies" },
-  { href: "/tv", label: "TV Shows" },
-  { href: "/genres", label: "Genres" },
-  { href: "/search", label: "Search" },
+  { href: "/", label: "Home", icon: "home" },
+  { href: "/movies", label: "Movies", icon: "film" },
+  { href: "/tv", label: "TV Shows", icon: "tv" },
+  { href: "/anime", label: "Anime", icon: "anime" },
+  { href: "/genres", label: "Genres", icon: "grid" },
+];
+
+/** Secondary destinations shown as compact icon links in the header. */
+export const LIBRARY_NAV_ITEMS: NavItem[] = [
   { href: "/watchlist", label: "My List" },
   { href: "/continue-watching", label: "Continue" },
   { href: "/recently-watched", label: "History" },

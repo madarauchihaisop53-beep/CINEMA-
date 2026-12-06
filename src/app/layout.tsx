@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Bebas_Neue } from "next/font/google";
 import "./globals.css";
 import { TvNavProvider } from "@/components/layout/TvNavProvider";
+import { PrivacyProvider } from "@/components/privacy/PrivacyProvider";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/constants";
@@ -41,11 +42,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${inter.variable} ${bebas.variable} h-full`}>
       <body className="min-h-full flex flex-col bg-ink text-zinc-100">
         <TvNavProvider>
-          <Header />
-          <main id="main" className="flex-1">
-            {children}
-          </main>
-          <Footer />
+          <PrivacyProvider>
+            <Header />
+            <main id="main" className="flex-1">
+              {children}
+            </main>
+            <Footer />
+          </PrivacyProvider>
         </TvNavProvider>
       </body>
     </html>

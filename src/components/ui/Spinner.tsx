@@ -9,9 +9,9 @@ export function Spinner({ label = "Loading" }: { label?: string }) {
 
 export function CardSkeleton() {
   return (
-    <div className="w-full animate-pulse">
-      <div className="aspect-[2/3] rounded-xl bg-white/5" />
-      <div className="mt-2 h-4 w-3/4 rounded bg-white/5" />
+    <div className="w-full">
+      <div className="skeleton-shimmer aspect-[2/3] rounded-2xl" />
+      <div className="skeleton-shimmer mt-2.5 h-4 w-3/4 rounded-lg" />
     </div>
   );
 }
@@ -25,5 +25,11 @@ export function RowSkeleton({ count = 8 }: { count?: number }) {
         </div>
       ))}
     </div>
+  );
+}
+
+export function HeroSkeleton() {
+  return (
+    <div className="skeleton-shimmer h-[68vh] min-h-[430px] w-full sm:h-[78vh] lg:h-[86vh]" />
   );
 }

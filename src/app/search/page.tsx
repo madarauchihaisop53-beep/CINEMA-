@@ -208,7 +208,7 @@ export default function SearchPage() {
           onChange={(e) => f.setQuery(e.target.value)}
           placeholder="Search movies & TV shows…"
           aria-label="Search movies and TV shows"
-          className="w-full rounded-2xl border border-white/12 bg-panel px-6 py-5 pr-14 text-lg text-white placeholder:text-zinc-500 sm:text-xl"
+          className="glass-strong w-full rounded-2xl px-6 py-5 pr-14 text-lg text-white placeholder:text-zinc-500 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:text-xl"
         />
         <span className="pointer-events-none absolute top-1/2 right-5 -translate-y-1/2 text-2xl text-zinc-400">
           🔍
@@ -231,7 +231,7 @@ export default function SearchPage() {
                 if (f.genre && value === "tv" && !TV_GENRES.some((g) => String(g.id) === f.genre)) f.setGenre("");
                 if (f.genre && value === "movie" && !MOVIE_GENRES.some((g) => String(g.id) === f.genre)) f.setGenre("");
               }}
-              className={`rounded-xl px-5 py-3 font-semibold transition-colors ${
+              className={`rounded-full px-5 py-3 font-semibold transition-colors ${
                 f.type === value ? "bg-white text-black" : "bg-white/10 text-white hover:bg-white/20"
               }`}
             >

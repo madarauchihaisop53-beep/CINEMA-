@@ -55,7 +55,7 @@ export function RecentlyWatchedRow() {
 export function LibraryHint() {
   return (
     <div className="px-4 pt-6 sm:px-6 lg:px-10">
-      <div className="rounded-2xl border border-white/8 bg-panel/50 px-6 py-5 text-sm text-zinc-400">
+      <div className="glass rounded-2xl px-6 py-5 text-sm text-zinc-400">
         Tip for TV remote: use <b className="text-white">← ↑ → ↓</b> to move, <b className="text-white">OK</b> to
         select, <b className="text-white">Back</b> to return. Your{" "}
         <Link href="/watchlist" data-tv-focus className="rounded text-accent underline">

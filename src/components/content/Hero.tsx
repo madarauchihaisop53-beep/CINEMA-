@@ -49,21 +49,23 @@ export function Hero({
           className="object-cover object-center"
         />
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-transparent" />
-      <div className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/30 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/60 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-r from-ink/92 via-ink/35 to-transparent" />
 
       <div className="hero-fade-in relative flex h-full max-w-[1800px] flex-col justify-end px-4 pb-12 sm:px-6 sm:pb-16 lg:px-10 lg:pb-20">
         <div className="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-zinc-200">
-          <span className="rounded-md bg-accent px-2.5 py-1 text-accent-ink">FEATURED</span>
+          <span className="eyebrow flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-3 py-1">
+            <span className="size-1.5 rounded-full bg-accent" aria-hidden /> Featured
+          </span>
           {item.vote_average > 0 && (
-            <span className="rounded-md bg-black/60 px-2.5 py-1 text-amber-300">
+            <span className="glass rounded-full px-3 py-1 text-amber-300">
               ★ {formatRating(item.vote_average)}
             </span>
           )}
-          {yearOf(item) && <span className="rounded-md bg-black/60 px-2.5 py-1">{yearOf(item)}</span>}
-          <span className="rounded-md bg-black/60 px-2.5 py-1 uppercase">{mediaType}</span>
+          {yearOf(item) && <span className="glass rounded-full px-3 py-1">{yearOf(item)}</span>}
+          <span className="glass rounded-full px-3 py-1 uppercase">{mediaType}</span>
           {genres.slice(0, 3).map((g) => (
-            <span key={g} className="rounded-md bg-black/60 px-2.5 py-1 text-zinc-200">
+            <span key={g} className="glass rounded-full px-3 py-1 text-zinc-200">
               {g}
             </span>
           ))}
