@@ -12,6 +12,15 @@ navigation) and fully responsive on Android phones, tablets, laptops and desktop
 
 ---
 
+## Preview
+
+| Home (Smart TV 1920×1080) | Watch page |
+| --- | --- |
+| ![Home on a 1920×1080 TV](docs/preview/home-tv-1920.png) | ![Watch page](docs/preview/watch-tv-1920.png) |
+
+More screenshots in [`docs/preview/`](docs/preview): movie & TV details, genre browsing, TV focus
+navigation, and responsive desktop (1440) / mobile (390) renders.
+
 ## Feature list
 
 | # | Requirement | Where |
@@ -130,6 +139,11 @@ in-memory cache, 429 handling). Verified: no key bytes appear in any client bund
   spatial navigation geometry, TMDb→card mapping, formatters.
 - `npm run build` — production build passes (17 routes) with TypeScript checks.
 - `npm run lint` — 0 errors, 0 warnings.
+- `node scripts/e2e-smoke.mjs` — **22/22 Playwright E2E checks pass** against the production server:
+  all 18 routes render with zero console errors or failed requests; TV remote flow (arrow focus
+  movement, OK opens titles, Back returns — including deep links staying inside the app and drawers
+  consuming Back first); instant search; watchlist persistence; and the Nxsha iframe loading a real
+  embed URL with history callbacks enabled. Generates the responsive screenshots in `docs/preview/`.
 - Live integration: every page route returns 200 (404 page works), `/api/tmdb/*` returns real data
   (trending, search, discover, details, seasons) and rejects blocked paths/IDs, Nxsha embed URLs for
   movie/TV/IMDb IDs and the history SDK all respond 200, cast/episode data renders on details pages.
