@@ -1,0 +1,44 @@
+import Link from "next/link";
+import { SITE_NAME } from "@/lib/constants";
+
+export function Footer() {
+  return (
+    <footer className="mt-16 border-t border-white/5 bg-black/40">
+      <div className="mx-auto flex w-full max-w-[1800px] flex-col gap-4 px-4 py-10 text-sm text-zinc-400 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-10">
+        <div>
+          <p className="text-display text-2xl text-white">
+            CINEMA<span className="brand-gradient">+</span>
+          </p>
+          <p className="mt-1 max-w-xl">
+            A personal streaming website. Metadata by{" "}
+            <a
+              href="https://www.themoviedb.org/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:text-white"
+            >
+              TMDb
+            </a>
+            . Playback via the{" "}
+            <a
+              href="https://nxsha.space/embed"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:text-white"
+            >
+              Nxsha embed player
+            </a>
+            . {SITE_NAME} hosts no video files.
+          </p>
+        </div>
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
+          <Link href="/movies/trending" className="hover:text-white">Trending</Link>
+          <Link href="/movies/popular" className="hover:text-white">Popular</Link>
+          <Link href="/genres" className="hover:text-white">Genres</Link>
+          <Link href="/watchlist" className="hover:text-white">My List</Link>
+          <Link href="/search" className="hover:text-white">Search</Link>
+        </nav>
+      </div>
+    </footer>
+  );
+}
