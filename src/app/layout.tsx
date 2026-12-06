@@ -4,6 +4,7 @@ import "./globals.css";
 import { TvNavProvider } from "@/components/layout/TvNavProvider";
 import { PrivacyProvider } from "@/components/privacy/PrivacyProvider";
 import { Header } from "@/components/layout/Header";
+import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { Footer } from "@/components/layout/Footer";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/constants";
 
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               {children}
             </main>
             <Footer />
+            <MobileTabBar />
           </PrivacyProvider>
         </TvNavProvider>
       </body>

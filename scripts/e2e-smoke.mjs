@@ -190,17 +190,17 @@ async function main() {
     await ctx.close();
   }
 
-  /* ---------- 5. privacy shield + settings ---------- */
+  /* ---------- 5. privacy shield (player settings) + mobile nav ---------- */
   {
     const { ctx, page } = await newPage(browser, { width: 1440, height: 900 });
-    await goto(page, BASE + "/");
+    await goto(page, BASE + "/watch/movie/550");
 
-    // Settings dialog opens with the "S" shortcut and shows the Privacy toggle.
-    await press(page, "s");
-    const dialogVisible = await page.getByRole("dialog", { name: "Settings" }).isVisible().catch(() => false);
+    // Player settings drawer contains the Privacy Shield toggle.
+    await page.getByRole("button", { name: /Player settings/i }).first().click();
+    await page.waitForTimeout(500);
     const toggle = page.getByRole("switch", { name: "Toggle Privacy Shield" });
     const toggleVisible = await toggle.isVisible().catch(() => false);
-    check("settings dialog opens with S and shows Privacy Shield toggle", dialogVisible && toggleVisible, `dialog=${dialogVisible} toggle=${toggleVisible}`);
+    check("player settings shows the Privacy Shield toggle", toggleVisible, `toggle=${toggleVisible}`);
 
     // Enabled by default (first-time visitor, empty storage).
     const initiallyOn = await toggle.getAttribute("aria-checked");
@@ -256,7 +256,51 @@ async function main() {
     await ctx.close();
   }
 
-  /* ---------- 6. screenshots ---------- */
+  /* ---------- 6. mobile bottom tab bar + header layout ---------- */
+  {
+    const { ctx, page } = await newPage(browser, { width: 390, height: 844 });
+    await goto(page, BASE + "/");
+
+    const bar = page.getByRole("navigation", { name: "Primary mobile" });
+    const barVisible = await bar.isVisible().catch(() => false);
+    const tabs = await bar.locator("a").count();
+    check(
+      "mobile shows the bottom glass tab bar with all 5 destinations",
+      barVisible && tabs === 5,
+      `visible=${barVisible} tabs=${tabs}`,
+    );
+
+    // Search pill sits beside the logo in the top header.
+    const brand = page.locator("header a", { hasText: "CINEMA" }).first();
+    const search = page.locator('header a[aria-label="Search movies and TV shows"]').first();
+    const brandBox = await brand.boundingBox();
+    const searchBox = await search.boundingBox();
+    const beside =
+      !!brandBox && !!searchBox && Math.abs(brandBox.y - searchBox.y) < 12 && searchBox.x > brandBox.x;
+    const searchVisible = await search.isVisible().catch(() => false);
+    check("mobile header keeps Search beside the logo", beside && searchVisible, `beside=${beside}`);
+
+    // Tapping a tab navigates and the tab becomes active.
+    await bar.locator('a[aria-label="Anime"]').click();
+    await page.waitForTimeout(1500);
+    const animeUrl = page.url().includes("/anime");
+    const animeActive = await bar.locator('a[aria-label="Anime"]').getAttribute("aria-current");
+    check(
+      "mobile tab bar navigates (tap Anime) and shows the active state",
+      animeUrl && animeActive === "page",
+      `url=${page.url()} active=${animeActive}`,
+    );
+
+    // No settings entry anywhere in the navigation.
+    const settingsCount = await page
+      .locator('header a[aria-label="Settings"], header button[aria-label="Settings"], nav[aria-label="Primary mobile"] a[aria-label="Settings"]')
+      .count();
+    check("no settings entry in the navigation", settingsCount === 0, `found=${settingsCount}`);
+
+    await ctx.close();
+  }
+
+  /* ---------- 7. screenshots ---------- */
   const shots = [
     ["home-tv-1920.png", { width: 1920, height: 1080 }, "/", 2500],
     ["movie-details-tv-1920.png", { width: 1920, height: 1080 }, "/movie/550", 2000],

@@ -2,101 +2,26 @@
 
 /**
  * CINEMA+ glassmorphism navigation bar.
- * - Translucent glass surface with backdrop blur, subtle borders and shadows
- * - Primary nav: Home, Movies, TV Shows, Anime, Genres (icons + labels)
- * - Right cluster: Search pill, My List / Continue / History, Settings
- * - Clear active-page indicator (gold underline + glass highlight)
- * - Keyboard + TV remote friendly (every item is a [data-tv-focus] link/button)
+ * - Desktop / TV (lg+): translucent glass bar — logo, Search beside it, primary
+ *   nav (Home, Movies, TV Shows, Anime, Genres) with icons + gold active
+ *   indicator, then My List / Continue / History.
+ * - Mobile / tablet (<lg): this bar keeps only the logo + Search pill; the full
+ *   navigation lives in the pill-shaped glass tab bar at the bottom
+ *   (see MobileTabBar).
+ * - Keyboard + TV remote friendly (every item is a [data-tv-focus] link).
  */
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { LIBRARY_NAV_ITEMS, NAV_ITEMS, type NavItem } from "@/lib/constants";
-import { SettingsDialog } from "./SettingsDialog";
-
-/* --------------------------------- icons --------------------------------- */
-
-function NavIcon({ icon }: { icon: NonNullable<NavItem["icon"]> }) {
-  const cls = "size-[18px] lg:size-5";
-  switch (icon) {
-    case "home":
-      return (
-        <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
-          <path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M9 21v-6h6v6" />
-        </svg>
-      );
-    case "film":
-      return (
-        <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={cls}>
-          <rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" />
-        </svg>
-      );
-    case "tv":
-      return (
-        <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
-          <rect x="2.5" y="6.5" width="19" height="13" rx="2.5" /><path d="m8 2.5 4 4 4-4" />
-        </svg>
-      );
-    case "anime":
-      return (
-        <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
-          <path d="M12 2.5c2 3.5 6.5 4.8 6.5 10a6.5 6.5 0 1 1-13 0c0-5.2 4.5-6.5 6.5-10Z" /><path d="M9.5 14.5c.8 1.2 2 1.8 3.5 1.2" />
-        </svg>
-      );
-    case "grid":
-      return (
-        <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={cls}>
-          <rect x="3" y="3" width="7.5" height="7.5" rx="1.8" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8" />
-          <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8" />
-        </svg>
-      );
-  }
-}
-
-function SearchIcon() {
-  return (
-    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="size-[18px] lg:size-5">
-      <circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" />
-    </svg>
-  );
-}
-
-function LibraryIcon({ href }: { href: string }) {
-  const cls = "size-[18px]";
-  if (href === "/watchlist")
-    return (
-      <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
-        <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.2L5 21V4.5a1 1 0 0 1 1-1Z" />
-      </svg>
-    );
-  if (href === "/continue-watching")
-    return (
-      <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
-        <circle cx="12" cy="12" r="9" /><path d="m10 8.5 6 3.5-6 3.5v-7Z" />
-      </svg>
-    );
-  return (
-    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={cls}>
-      <circle cx="12" cy="12" r="9" /><path d="M12 7.5V12l3 2" />
-    </svg>
-  );
-}
-
-function GearIcon() {
-  return (
-    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-[18px] lg:size-5">
-      <circle cx="12" cy="12" r="3.2" />
-      <path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.06-.4.1-.8.1-1.2Z" />
-    </svg>
-  );
-}
-
-/* -------------------------------- helpers -------------------------------- */
+import { LibraryIcon, NavIcon, SearchIcon } from "./NavIcons";
 
 function isActive(pathname: string, item: NavItem): boolean {
   if (item.match) return item.match(pathname);
-  return item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`);
+  return item.href === "/"
+    ? pathname === "/"
+    : pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
 function isTypingTarget(): boolean {
@@ -106,15 +31,12 @@ function isTypingTarget(): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
 }
 
-/* --------------------------------- header --------------------------------- */
-
 export function Header() {
   const pathname = usePathname();
   const router = useRouter();
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const isWatch = pathname.startsWith("/watch/");
 
-  // Global shortcuts: "/" opens search, "S" opens settings (never while typing).
+  // Global shortcut: "/" opens search (never while typing).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -122,9 +44,6 @@ export function Header() {
       if (e.key === "/") {
         e.preventDefault();
         router.push("/search");
-      } else if (e.key === "s" || e.key === "S") {
-        e.preventDefault();
-        setSettingsOpen((v) => !v);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -153,10 +72,26 @@ export function Header() {
           CINEMA<span className="brand-gradient">+</span>
         </Link>
 
-        {/* primary nav */}
+        {/* search — beside the logo, always visible */}
+        <Link
+          href="/search"
+          data-tv-focus
+          aria-label="Search movies and TV shows"
+          title="Search"
+          className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-[15px] font-semibold whitespace-nowrap transition-colors lg:px-4 lg:text-base ${
+            isActive(pathname, { href: "/search", label: "Search" })
+              ? "border-white bg-white text-black"
+              : "border-white/20 bg-white/8 text-white hover:bg-white/16"
+          }`}
+        >
+          <SearchIcon />
+          <span>Search</span>
+        </Link>
+
+        {/* primary nav — desktop & TV only (mobile uses the bottom tab bar) */}
         <nav
           aria-label="Primary"
-          className="no-scrollbar -mx-1 flex flex-1 items-center gap-1 overflow-x-auto px-1"
+          className="no-scrollbar -mx-1 hidden flex-1 items-center gap-1 overflow-x-auto px-1 lg:flex"
         >
           {NAV_ITEMS.map((item) => {
             const active = isActive(pathname, item);
@@ -170,40 +105,10 @@ export function Header() {
               </Link>
             );
           })}
-          {/* library items as text chips on small screens (icons appear on sm+) */}
-          {LIBRARY_NAV_ITEMS.map((item) => {
-            const active = isActive(pathname, item);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                data-tv-focus
-                className={`${navChip(item, active)} md:hidden`}
-              >
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
         </nav>
 
-        {/* right cluster */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <Link
-            href="/search"
-            data-tv-focus
-            aria-label="Search movies and TV shows"
-            title="Search"
-            className={`flex items-center gap-2 rounded-full border px-3 py-2 text-[15px] font-semibold whitespace-nowrap transition-colors lg:px-4 lg:text-base ${
-              isActive(pathname, { href: "/search", label: "Search" })
-                ? "border-white bg-white text-black"
-                : "border-white/20 bg-white/8 text-white hover:bg-white/16"
-            }`}
-          >
-            <SearchIcon />
-            <span>Search</span>
-          </Link>
-
-          {/* library icon links (hidden while the text chips show on mobile) */}
+        {/* library icon links — desktop & TV */}
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 lg:ml-0 lg:gap-2">
           {LIBRARY_NAV_ITEMS.map((item) => {
             const active = isActive(pathname, item);
             return (
@@ -213,7 +118,7 @@ export function Header() {
                 data-tv-focus
                 title={item.label}
                 aria-label={item.label}
-                className={`hidden items-center gap-2 rounded-full border px-2.5 py-2 text-sm font-semibold transition-colors md:flex lg:px-3.5 ${
+                className={`hidden items-center gap-2 rounded-full border px-2.5 py-2 text-sm font-semibold transition-colors lg:flex lg:px-3.5 ${
                   active
                     ? "border-white/25 bg-white/15 text-white"
                     : "border-transparent text-zinc-300 hover:bg-white/8 hover:text-white"
@@ -224,21 +129,8 @@ export function Header() {
               </Link>
             );
           })}
-
-          <button
-            data-tv-focus
-            onClick={() => setSettingsOpen(true)}
-            title="Settings"
-            aria-label="Settings"
-            className="flex items-center gap-2 rounded-full border border-white/20 bg-white/8 px-2.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/16 lg:px-3.5"
-          >
-            <GearIcon />
-            <span className="hidden xl:inline">Settings</span>
-          </button>
         </div>
       </div>
-
-      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </header>
   );
 }

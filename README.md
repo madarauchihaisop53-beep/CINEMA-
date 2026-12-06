@@ -41,13 +41,13 @@ navigation, and responsive desktop (1440) / mobile (390) renders.
 | 14 | Continue watching | `/continue-watching` |
 | 15 | Recently watched | `/recently-watched` |
 | 16 | Anime hub (series + films) | `/anime`, `/anime/tv`, `/anime/movies` (TMDb discover: Animation + Japanese original language) |
-| 17 | Privacy Shield (ON by default) | Settings ⚙ toggle; persisted in `cinema-plus:privacy-shield` |
+| 17 | Privacy Shield (ON by default) | Player settings toggle; persisted in `cinema-plus:privacy-shield` |
 
 Plus: `/movies` collection hub, loading/error/404 states, footer with TMDb/Nxsha attribution.
 
 ## Privacy Shield
 
-A default-on, per-visitor privacy layer (toggle in **Settings ⚙** or the player settings panel;
+A default-on, per-visitor privacy layer (toggle in the **player settings** panel on the watch page;
 preference stored in `localStorage`):
 
 - **Tracker blocking** — `fetch`/`XMLHttpRequest`/`sendBeacon`/`EventSource` requests from our own
@@ -159,12 +159,13 @@ in-memory cache, 429 handling). Verified: no key bytes appear in any client bund
   spatial navigation geometry, TMDb→card mapping, formatters.
 - `npm run build` — production build passes (17 routes) with TypeScript checks.
 - `npm run lint` — 0 errors, 0 warnings.
-- `node scripts/e2e-smoke.mjs` — **29/29 Playwright E2E checks pass** against the production server:
+- `node scripts/e2e-smoke.mjs` — **33/33 Playwright E2E checks pass** against the production server:
   all 18 routes render with zero console errors or failed requests; TV remote flow (arrow focus
   movement, OK opens titles, Back returns — including deep links staying inside the app and drawers
   consuming Back first); instant search; watchlist persistence; and the Nxsha iframe loading a real
   embed URL with history callbacks enabled, Privacy Shield (default-on toggle, pop-up blocking, suspicious-link
-  confirmation, localStorage persistence) and the Settings dialog. Generates the responsive screenshots in `docs/preview/`
+  confirmation, localStorage persistence), the mobile pill-shaped glass bottom tab bar
+  (5 destinations, active state, navigation) and the logo-adjacent Search pill. Generates the responsive screenshots in `docs/preview/`
   (TV 1920, desktop 1440, Android 412, mobile 390).
 - Live integration: every page route returns 200 (404 page works), `/api/tmdb/*` returns real data
   (trending, search, discover, details, seasons) and rejects blocked paths/IDs, Nxsha embed URLs for
