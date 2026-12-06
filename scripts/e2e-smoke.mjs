@@ -187,6 +187,25 @@ async function main() {
       !!src && src.includes("nxsha.space/embed/movie/550"),
       String(src).slice(0, 90),
     );
+
+    // Brave-style pop-up shield: the sandbox grants playback powers but NOT pop-ups.
+    const sandbox = await page.locator("#nxsha-player").getAttribute("sandbox");
+    check(
+      "player iframe is sandboxed pop-up-free (no allow-popups)",
+      !!sandbox &&
+        sandbox.includes("allow-scripts") &&
+        sandbox.includes("allow-same-origin") &&
+        !sandbox.includes("allow-popups") &&
+        !sandbox.includes("allow-top-navigation"),
+      `sandbox=${sandbox}`,
+    );
+
+    // Ad-free defaults use the documented Nxsha params.
+    check(
+      "player defaults hide the app ad and download button",
+      !!src && src.includes("disable_app_ad=true") && src.includes("disable_dl_button=true"),
+      String(src).slice(0, 120),
+    );
     await ctx.close();
   }
 

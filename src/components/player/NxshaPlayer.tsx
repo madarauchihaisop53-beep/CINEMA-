@@ -18,6 +18,7 @@ import {
   mediaRefFromHistoryMedia,
   mediaRefsEqual,
   NxshaEmbedOptions,
+  NXSHA_IFRAME_SANDBOX,
 } from "@/lib/nxsha";
 import {
   loadNxshaHistorySdk,
@@ -223,6 +224,7 @@ export function NxshaPlayer({
           ref={iframeRef}
           id="nxsha-player"
           title={`${title}${episodeTitle ? ` — ${episodeTitle}` : ""}`}
+          sandbox={NXSHA_IFRAME_SANDBOX}
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
           allowFullScreen
           referrerPolicy="origin"

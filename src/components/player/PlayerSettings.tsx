@@ -5,7 +5,7 @@
  * Docs: https://nxsha.space/embed
  */
 
-import { PlayerSettings as Settings } from "@/lib/storage";
+import { PlayerSettings as Settings, DEFAULT_PLAYER_SETTINGS } from "@/lib/storage";
 import { NXSHA_COLORS, NXSHA_SERVERS } from "@/lib/nxsha";
 import { LANGUAGE_OPTIONS } from "@/lib/constants";
 import { Select, Toggle } from "@/components/ui/Select";
@@ -106,21 +106,7 @@ export function PlayerSettingsPanel({
 
       <button
         data-tv-focus
-        onClick={() =>
-          onChange({
-            autoplay: false,
-            muted: false,
-            fullscreen: false,
-            autoplayNext: true,
-            sub: "",
-            lang: "",
-            color: "yellow",
-            server: "",
-            oneServer: false,
-            disableDlButton: false,
-            disableAppAd: false,
-          })
-        }
+        onClick={() => onChange({ ...DEFAULT_PLAYER_SETTINGS })}
         className="mt-2 glass rounded-xl px-4 py-3 font-semibold text-zinc-200 hover:bg-white/10"
       >
         Reset to defaults

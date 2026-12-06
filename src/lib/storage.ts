@@ -72,8 +72,9 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
   color: "yellow",
   server: "",
   oneServer: false,
-  disableDlButton: false,
-  disableAppAd: false,
+  // Ad-free, distraction-free playback by default (documented Nxsha params).
+  disableDlButton: true,
+  disableAppAd: true,
 };
 
 const KEYS = {

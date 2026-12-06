@@ -59,9 +59,13 @@ preference stored in `localStorage`):
   punycode/homograph bait, phishing keyword patterns) require explicit confirmation before leaving;
   every new-tab link is forced to `rel="noopener noreferrer"`.
 
-**Boundaries (by design):** protections apply only to CINEMA+ pages. The Nxsha player iframe is
-cross-origin and is never modified, injected into, or stripped of its advertising — the shield does
-not attempt to interfere with third-party ad delivery inside the player.
+**Pop-up-free playback (Brave-style):** the Nxsha player iframe is rendered with a browser-level
+sandbox (`allow-scripts allow-same-origin allow-forms allow-presentation allow-downloads`) that
+deliberately does **not** grant `allow-popups` or `allow-top-navigation` — every pop-up/tab the
+player attempts is silently blocked by the browser while playback continues unaffected. This is the
+same embed-sandbox mechanism Brave uses; the iframe's own document is never modified or injected
+into. Ad-free playback is further aided by the documented Nxsha params `disable_app_ad=true` and
+`disable_dl_button=true`, which are now **on by default** (reversible in player settings).
 
 ## Nxsha integration (the central playback service)
 
@@ -159,7 +163,7 @@ in-memory cache, 429 handling). Verified: no key bytes appear in any client bund
   spatial navigation geometry, TMDb→card mapping, formatters.
 - `npm run build` — production build passes (17 routes) with TypeScript checks.
 - `npm run lint` — 0 errors, 0 warnings.
-- `node scripts/e2e-smoke.mjs` — **33/33 Playwright E2E checks pass** against the production server:
+- `node scripts/e2e-smoke.mjs` — **35/35 Playwright E2E checks pass** against the production server:
   all 18 routes render with zero console errors or failed requests; TV remote flow (arrow focus
   movement, OK opens titles, Back returns — including deep links staying inside the app and drawers
   consuming Back first); instant search; watchlist persistence; and the Nxsha iframe loading a real

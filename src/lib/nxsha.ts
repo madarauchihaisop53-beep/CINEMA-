@@ -214,6 +214,27 @@ export function buildNxshaEmbedUrl(ref: NxshaMediaRef, options: NxshaEmbedOption
   return `${NXSHA_ORIGIN}${path}${qs ? `?${qs}` : ""}`;
 }
 
+/**
+ * Browser-level pop-up shield for the Nxsha player (Brave-style).
+ *
+ * The player is a cross-origin iframe, so its `window.open`/`target=_blank`
+ * attempts cannot be intercepted from our document — but the browser's own
+ * iframe sandbox can refuse to grant pop-up capability at all. The player
+ * keeps everything it needs for playback (scripts, its own origin, forms,
+ * fullscreen/PiP presentation, user-activated downloads) while:
+ *
+ *   - `allow-popups` is deliberately NOT granted → every pop-up/tab the
+ *     player tries to open is silently blocked by the browser, playback
+ *     continues unaffected (same mechanism Brave uses for embeds);
+ *   - `allow-top-navigation` is NOT granted → the frame can never redirect
+ *     our page;
+ *   - `allow-popups-to-escape-sandbox` is NOT granted → nothing escapes.
+ *
+ * We never inject into or modify the iframe's own document.
+ */
+export const NXSHA_IFRAME_SANDBOX =
+  "allow-scripts allow-same-origin allow-forms allow-presentation allow-downloads";
+
 export function mediaRefFromHistoryMedia(media: {
   type: string;
   id: string | number;
