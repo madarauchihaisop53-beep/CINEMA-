@@ -28,7 +28,7 @@ export function Footer() {
             >
               Nxsha embed player
             </a>
-            . {SITE_NAME} hosts no video files.
+            . {SITE_NAME} hosts no video files. Made by Burhanuddin Shah.
           </p>
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
