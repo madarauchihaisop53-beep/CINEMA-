@@ -28,8 +28,9 @@ export function Footer() {
             >
               Nxsha embed player
             </a>
-            . {SITE_NAME} hosts no video files. Made by Burhanuddin Shah.
+            . {SITE_NAME} hosts no video files.
           </p>
+          <p className="mt-2 text-zinc-500">Made by Burhanuddin Shah</p>
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
           <Link href="/movies/trending" data-tv-focus className="rounded hover:text-white">Trending</Link>
