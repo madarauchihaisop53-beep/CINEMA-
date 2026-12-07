@@ -3,6 +3,7 @@ import { Inter, Bebas_Neue } from "next/font/google";
 import "./globals.css";
 import { TvNavProvider } from "@/components/layout/TvNavProvider";
 import { PrivacyProvider } from "@/components/privacy/PrivacyProvider";
+import { PlayerHost } from "@/components/player/PlayerHost";
 import { Header } from "@/components/layout/Header";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { Footer } from "@/components/layout/Footer";
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <main id="main" className="flex-1">
               {children}
             </main>
+            <PlayerHost />
             <Footer />
             <MobileTabBar />
           </PrivacyProvider>

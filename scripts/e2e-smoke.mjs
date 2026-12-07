@@ -5,8 +5,11 @@
  *   1. Every route renders without console errors or broken same-origin requests
  *   2. Smart TV remote navigation: arrows move focus, OK selects, Back returns
  *   3. Search instant results, watchlist toggle + persistence
- *   4. Nxsha player page mounts the embed iframe with a valid embed URL
- *   5. Responsive screenshots (TV 1920, desktop 1440, mobile 390)
+ *   4. Nxsha player: embed iframe, sandbox Pop-up Shield, ad-free params, drawer + Privacy Shield
+ *   5. Auto-next sync + episode state isolation + Continue Watching replacement
+ *   6. Fullscreen orientation (mobile landscape lock / restore)
+ *   7. Mobile bottom tab bar + header layout
+ *   8. Responsive screenshots (TV 1920, desktop 1440, mobile 390)
  */
 
 import { chromium } from "playwright";
@@ -275,7 +278,203 @@ async function main() {
     await ctx.close();
   }
 
-  /* ---------- 6. mobile bottom tab bar + header layout ---------- */
+  /* ---------- 6. auto-next sync + episode state isolation ---------- */
+  {
+    const { ctx, page } = await newPage(browser, { width: 1280, height: 800 });
+    // The real embed keeps playing the FIRST episode during this test, so its
+    // genuine events would (correctly!) drag the app back to episode 1 after a
+    // simulated switch. Block only the embed document — the history SDK script
+    // still loads — so the synthetic documented messages are the only traffic.
+    await ctx.route(/nxsha\.space\/embed\//, (route) => route.abort());
+    await goto(page, `${BASE}/watch/tv/1399/1/1`);
+    await page.waitForSelector("#nxsha-player", { timeout: 30000 });
+    await page.waitForTimeout(1500);
+
+    const srcBefore = await page.locator("#nxsha-player").getAttribute("src");
+    let synced = true;
+    let srcKept = true;
+    let isoOk = true;
+    let staleOk = true;
+    let cwOk = true;
+    let isoInfo = "";
+    let staleInfo = "";
+    let cwInfo = "";
+
+    try {
+      // Simulate the documented Nxsha history postMessage: the embed
+      // auto-navigated to episode 2 (its internal Next button).
+      await page.evaluate(() => {
+        const frame = document.getElementById("nxsha-player");
+        const base = {
+          type: "nxsha:history",
+          version: 1,
+          sessionId: "e2e-session-1",
+          historyId: "cinema-plus:tv:1399:1:1",
+          media: { type: "tv", id: "1399", season: 1, episode: 2 },
+          capabilities: { progress: true, seek: true },
+        };
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            origin: "https://nxsha.space",
+            source: frame.contentWindow,
+            data: {
+              ...base,
+              event: "play",
+              sequence: 1,
+              playback: { currentTime: 1, duration: 3600, percent: 0, paused: false, ended: false },
+              timestamp: Date.now(),
+            },
+          }),
+        );
+      });
+
+      // URL must sync to episode 2 well under the old 6–7s.
+      synced = await page
+        .waitForFunction(() => window.location.pathname === "/watch/tv/1399/1/2", null, {
+          timeout: 4000,
+        })
+        .then(() => true)
+        .catch(() => false);
+
+      const srcAfter = await page.locator("#nxsha-player").getAttribute("src");
+      srcKept = (srcAfter ?? "") === (srcBefore ?? "");
+
+      // Progress for the NEW episode is stored under its OWN key.
+      await page.evaluate(() => {
+        const frame = document.getElementById("nxsha-player");
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            origin: "https://nxsha.space",
+            source: frame.contentWindow,
+            data: {
+              type: "nxsha:history",
+              version: 1,
+              sessionId: "e2e-session-1",
+              sequence: 2,
+              historyId: "cinema-plus:tv:1399:1:1",
+              media: { type: "tv", id: "1399", season: 1, episode: 2 },
+              event: "progress",
+              playback: { currentTime: 123, duration: 3600, percent: 3, paused: false, ended: false },
+              capabilities: { progress: true, seek: true },
+              timestamp: Date.now(),
+            },
+          }),
+        );
+      });
+      await page.waitForTimeout(500);
+      isoInfo = await page.evaluate(() => {
+        const map = JSON.parse(localStorage.getItem("cinema-plus:progress") || "{}");
+        return JSON.stringify({
+          ep2: map["tv:1399:1:2"]?.currentTime ?? null,
+          ep1: map["tv:1399:1:1"]?.currentTime ?? null,
+        });
+      });
+      isoOk = JSON.parse(isoInfo).ep2 === 123;
+
+      // Duplicate/stale events (same session, non-increasing sequence) are discarded.
+      await page.evaluate(() => {
+        const frame = document.getElementById("nxsha-player");
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            origin: "https://nxsha.space",
+            source: frame.contentWindow,
+            data: {
+              type: "nxsha:history",
+              version: 1,
+              sessionId: "e2e-session-1",
+              sequence: 2,
+              historyId: "cinema-plus:tv:1399:1:1",
+              media: { type: "tv", id: "1399", season: 1, episode: 2 },
+              event: "progress",
+              playback: { currentTime: 999, duration: 3600, percent: 27, paused: false, ended: false },
+              capabilities: { progress: true, seek: true },
+              timestamp: Date.now(),
+            },
+          }),
+        );
+      });
+      await page.waitForTimeout(400);
+      staleInfo = await page.evaluate(() => {
+        const map = JSON.parse(localStorage.getItem("cinema-plus:progress") || "{}");
+        return String(map["tv:1399:1:2"]?.currentTime ?? null);
+      });
+      staleOk = staleInfo === "123";
+
+      // Continue Watching: exactly one active entry for the series (replaced).
+      cwInfo = await page.evaluate(() => {
+        const active = JSON.parse(localStorage.getItem("cinema-plus:active") || "{}");
+        return String(active["tv:1399"] ?? "none");
+      });
+      cwOk = cwInfo === "tv:1399:1:2";
+    } catch (err) {
+      synced = srcKept = isoOk = staleOk = cwOk = false;
+      isoInfo = String(err);
+    }
+
+    check("auto-next: URL syncs to the new episode immediately", synced, `url=${page.url()}`);
+    check("auto-next: live player session kept (no reload)", srcKept);
+    check("episode progress isolation (own key, no leak)", isoOk, isoInfo);
+    check("duplicate/stale auto-next events discarded", staleOk, `t=${staleInfo}`);
+    check("Continue Watching: one active entry per series (replaced)", cwOk, cwInfo);
+    await ctx.close();
+  }
+
+  /* ---------- 7. fullscreen orientation (mobile) ---------- */
+  {
+    const { ctx, page } = await newPage(browser, { width: 412, height: 915 });
+    // Deterministic stubs installed before app scripts run.
+    await page.addInitScript(() => {
+      window.__orientCalls = [];
+      Object.defineProperty(screen, "orientation", {
+        configurable: true,
+        value: {
+          lock: (o) => {
+            window.__orientCalls.push(`lock:${o}`);
+            return Promise.resolve();
+          },
+          unlock: () => window.__orientCalls.push("unlock"),
+        },
+      });
+    });
+    await goto(page, `${BASE}/watch/movie/550`);
+    await page.waitForSelector("#nxsha-player", { timeout: 30000 });
+
+    const calls = await page.evaluate(async () => {
+      const w = window;
+      const origMatchMedia = window.matchMedia.bind(window);
+      const coarse = { matches: true };
+      w.matchMedia = (q) => (q.includes("pointer: coarse") ? coarse : origMatchMedia(q));
+
+      const fire = (el) => {
+        Object.defineProperty(document, "fullscreenElement", { configurable: true, value: el });
+        document.dispatchEvent(new Event("fullscreenchange"));
+      };
+
+      // desktop/TV must not be touched: coarse pointer false -> no lock
+      coarse.matches = false;
+      fire(document.getElementById("nxsha-player"));
+      await new Promise((r) => setTimeout(r, 100));
+      // mobile fullscreen -> landscape lock (once, even with duplicate events)
+      coarse.matches = true;
+      fire(document.getElementById("nxsha-player"));
+      fire(document.getElementById("nxsha-player"));
+      await new Promise((r) => setTimeout(r, 150));
+      // exit -> unlock
+      fire(null);
+      await new Promise((r) => setTimeout(r, 150));
+      return w.__orientCalls;
+    });
+
+    check(
+      "fullscreen: mobile locks landscape once, desktop untouched",
+      calls.filter((c) => c.startsWith("lock:")).length === 1 && calls[0] === "lock:landscape",
+      calls.join(","),
+    );
+    check("fullscreen exit: orientation restored (unlock)", calls.includes("unlock"), calls.join(","));
+    await ctx.close();
+  }
+
+  /* ---------- 8. mobile bottom tab bar + header layout ---------- */
   {
     const { ctx, page } = await newPage(browser, { width: 390, height: 844 });
     await goto(page, BASE + "/");
@@ -319,7 +518,7 @@ async function main() {
     await ctx.close();
   }
 
-  /* ---------- 7. screenshots ---------- */
+  /* ---------- 9. screenshots ---------- */
   const shots = [
     ["home-tv-1920.png", { width: 1920, height: 1080 }, "/", 2500],
     ["movie-details-tv-1920.png", { width: 1920, height: 1080 }, "/movie/550", 2000],

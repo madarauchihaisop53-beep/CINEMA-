@@ -15,10 +15,12 @@ import {
   getRawWatchlist,
   getRawProgress,
   getRawSettings,
+  getRawActive,
   toggleWatchlist as toggleWatchlistStorage,
   progressKey,
   getPlayerSettings,
   savePlayerSettings,
+  computeContinueWatching,
 } from "@/lib/storage";
 import type { NxshaMediaRef } from "@/lib/nxsha";
 
@@ -108,14 +110,24 @@ function useProgressMap(): Record<string, ProgressEntry> {
   return useMemo(() => parseProgress(raw), [raw]);
 }
 
+function parseActive(raw: string): Record<string, string> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, string>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
 export function useContinueWatching(): ProgressEntry[] {
-  const map = useProgressMap();
+  const rawProgress = useStoredRaw(getRawProgress);
+  const rawActive = useStoredRaw(getRawActive);
   return useMemo(
-    () =>
-      Object.values(map)
-        .filter((e) => e && !e.ended && e.percent > 2 && e.percent < 95)
-        .sort(byRecencyDesc),
-    [map],
+    () => computeContinueWatching(parseProgress(rawProgress), parseActive(rawActive)),
+    [rawProgress, rawActive],
   );
 }
 

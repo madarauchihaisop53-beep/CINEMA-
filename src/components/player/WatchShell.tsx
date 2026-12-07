@@ -17,8 +17,10 @@ import type { TmdbSeasonDetails, TmdbSeasonSummary } from "@/lib/tmdb";
 import { tmdbImageUrl } from "@/lib/images";
 import { episodeLabel } from "@/lib/format";
 import { usePlayerSettings } from "@/hooks/useLibrary";
+import { useFullscreenOrientation } from "@/hooks/useFullscreenOrientation";
 import { registerBackHandler } from "@/lib/back";
-import { NxshaPlayer } from "./NxshaPlayer";
+import type { NxshaPlayerProps } from "./NxshaPlayer";
+import { playerSurface } from "./PlayerHost";
 import { PlayerSettingsPanel } from "./PlayerSettings";
 import { EpisodeList } from "./EpisodeList";
 import { WatchlistButton } from "@/components/content/WatchlistButton";
@@ -73,6 +75,10 @@ export function WatchShell(props: WatchShellProps) {
   const [settings, updateSettings] = usePlayerSettings();
   const [drawer, setDrawer] = useState<"episodes" | "settings" | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const lastEmbedNavRef = useRef<string>("");
+
+  // Mobile: fullscreen → landscape, exit/navigate away → portrait.
+  useFullscreenOrientation();
 
   // Drawers intercept Back/Esc before browser history.
   useEffect(() => {
@@ -104,14 +110,41 @@ export function WatchShell(props: WatchShellProps) {
 
   const onEmbedNavigate = useCallback(
     (next: NxshaMediaRef) => {
-      if (next.type === "tv") {
-        router.replace(`/watch/tv/${next.id}/${next.season}/${next.episode}`);
-      } else {
-        router.replace(`/watch/movie/${next.id}`);
-      }
+      // Dedupe auto-next events: one navigation per episode change. router.replace
+      // (never push) keeps history clean and the Back button sane.
+      const target =
+        next.type === "tv"
+          ? `/watch/tv/${next.id}/${next.season}/${next.episode}`
+          : `/watch/movie/${next.id}`;
+      if (lastEmbedNavRef.current === target) return;
+      lastEmbedNavRef.current = target;
+      router.replace(target);
     },
     [router],
   );
+
+  // The player is rendered by the persistent PlayerHost and portaled into this
+  // slot, so the live Nxsha session survives Next.js page remounts on param
+  // change (auto-next must not restart playback).
+  const playerProps = useMemo<NxshaPlayerProps>(
+    () => ({
+      media,
+      options,
+      title,
+      episodeTitle: subtitle,
+      posterPath,
+      backdropPath,
+      onEmbedNavigate,
+    }),
+    [media, options, title, subtitle, posterPath, backdropPath, onEmbedNavigate],
+  );
+  const playerSlotRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const node = playerSlotRef.current;
+    if (!node) return;
+    playerSurface.mount(node, playerProps);
+    return () => playerSurface.unmount();
+  }, [playerProps]);
 
   const goEpisode = useCallback(
     (season: number, episode: number) => {
@@ -163,15 +196,8 @@ export function WatchShell(props: WatchShellProps) {
 
       {/* Player */}
       <div className="mx-auto w-full max-w-[1800px] px-2 sm:px-6 lg:px-10">
-        <NxshaPlayer
-          media={media}
-          options={options}
-          title={title}
-          episodeTitle={subtitle}
-          posterPath={posterPath}
-          backdropPath={backdropPath}
-          onEmbedNavigate={onEmbedNavigate}
-        />
+        {/* Player slot — filled by PlayerHost (see PlayerHost.tsx). */}
+        <div ref={playerSlotRef} className="relative w-full" />
       </div>
 
       {/* Controls */}

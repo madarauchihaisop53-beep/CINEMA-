@@ -158,22 +158,58 @@ in-memory cache, 429 handling). Verified: no key bytes appear in any client bund
 
 ## Testing performed
 
-- `npm test` — **39/39 unit tests pass**: Privacy Shield URL/tracker rules, Nxsha URL generation (all documented params, ISO 639-1
+- `npm test` — **61/61 unit tests pass**: Privacy Shield URL/tracker rules, Nxsha URL generation (all documented params, ISO 639-1
   validation, history IDs, unplayable IDs), storage (progress/continue/recent/watchlist/settings),
-  spatial navigation geometry, TMDb→card mapping, formatters.
+  the episode-state model (progress isolation between episodes, one active Continue Watching entry
+  per series with safe legacy migration, movie independence), auto-next session stamps (stale and
+  duplicate events), the fullscreen orientation manager (lock-once, unlock, desktop/TV untouched,
+  unsupported devices), spatial navigation geometry, TMDb→card mapping, formatters.
 - `npm run build` — production build passes (17 routes) with TypeScript checks.
 - `npm run lint` — 0 errors, 0 warnings.
-- `node scripts/e2e-smoke.mjs` — **35/35 Playwright E2E checks pass** against the production server:
+- `node scripts/e2e-smoke.mjs` — **42/42 Playwright E2E checks pass** against the production server:
   all 18 routes render with zero console errors or failed requests; TV remote flow (arrow focus
   movement, OK opens titles, Back returns — including deep links staying inside the app and drawers
-  consuming Back first); instant search; watchlist persistence; and the Nxsha iframe loading a real
-  embed URL with history callbacks enabled, Privacy Shield (default-on toggle, pop-up blocking, suspicious-link
-  confirmation, localStorage persistence), the mobile pill-shaped glass bottom tab bar
-  (5 destinations, active state, navigation) and the logo-adjacent Search pill. Generates the responsive screenshots in `docs/preview/`
+  consuming Back first); instant search; watchlist persistence; the Nxsha iframe loading a real
+  embed URL with history callbacks enabled; the Pop-up Shield (sandboxed iframe without
+  `allow-popups`, ad-free embed defaults); Privacy Shield (default-on toggle, pop-up blocking,
+  suspicious-link confirmation, localStorage persistence); **auto-next episode sync** (documented
+  Nxsha history message → URL/state sync, live player session kept without reload, per-episode
+  progress isolation, duplicate/stale event discard, one Continue Watching entry per series);
+  **fullscreen orientation** (mobile locks landscape once, desktop untouched, unlock on exit);
+  the mobile pill-shaped glass bottom tab bar (5 destinations, active state, navigation) and the
+  logo-adjacent Search pill. Generates the responsive screenshots in `docs/preview/`
   (TV 1920, desktop 1440, Android 412, mobile 390).
 - Live integration: every page route returns 200 (404 page works), `/api/tmdb/*` returns real data
   (trending, search, discover, details, seasons) and rejects blocked paths/IDs, Nxsha embed URLs for
   movie/TV/IMDb IDs and the history SDK all respond 200, cast/episode data renders on details pages.
+
+## Episode state & player resilience (bug fixes)
+
+Three defects in the first release were root-caused and fixed against the official
+[Nxsha history guide](https://nxsha.space/embed-history-guide.md):
+
+1. **Auto-next lag & wrong resume point.** The app only noticed provider-side episode changes on
+   the throttled (≤1/5s) `onProgress` callback — hence the 6–7s UI lag — and `onReady` seeked with
+   the *previous* episode's saved position (watching episode 2 restarted near episode 1's ending).
+   Now the documented raw `postMessage` channel detects switches immediately, the URL/episode state
+   update instantly (via `router.replace`, deduplicated), every event is stored under **its own**
+   episode key ("do not store a new episode under an old content key"), and resume-seek applies
+   only to the episode the user intentionally opened. Wire-level `sessionId`/`sequence` stamps and
+   event-timestamp monotonicity discard stale/duplicate events (the SDK re-stamps callbacks, so the
+   raw channel is authoritative). The running player session is preserved across the page swap by a
+   persistent `PlayerHost` portal (Next.js remounts pages on param change, which used to reload the
+   iframe and restart playback).
+2. **Duplicate Continue Watching entries.** Each episode left its own card. Now a per-series active
+   pointer (`cinema-plus:active`) keeps exactly one Continue Watching entry per series/movie —
+   replaced whenever another episode starts (manual, skipping, or auto-next) — while every episode
+   keeps its own resume point. Existing duplicate data is migrated lazily and safely (never-played
+   noise is dropped; watched history is never deleted). Movies are independent of series.
+3. **No screen orientation handling.** Entering fullscreen on mobile now requests landscape
+   (Screen Orientation API, once per fullscreen — no duplicate requests) and leaving it — via
+   player controls, browser controls, Back, or navigating away — restores the previous orientation.
+   Locking is limited to touch-first devices: desktop and Smart TV fullscreen behaviour is
+   untouched, and unsupported devices (e.g. iOS Safari, which has no `orientation.lock`) degrade
+   gracefully with no errors.
 
 ## Environment variables
 
@@ -215,6 +251,15 @@ Remote keys: arrows = move, OK = select, Back = return.
   Some multi-server sources play inside nested third-party iframes; for those the app shows a notice
   and simply doesn't record progress (per the Nxsha docs, no reliable timeline exists cross-origin).
 - **Resume** depends on the same signals; the player seeks on `onReady` when trustworthy data exists.
+- The NxshaHistory SDK re-sequences and re-stamps its callbacks (dispatch-time values), so
+  duplicate/stale filtering and episode-switch detection run on the documented raw `postMessage`
+  channel, which preserves the wire's `sessionId`/`sequence`/`timestamp`.
+- **Screen orientation lock** is not available everywhere: iOS Safari does not expose
+  `orientation.lock`, and some browsers reject it without a permission — both are handled silently;
+  those devices simply keep their current orientation in fullscreen.
+- If the provider plays an episode the app has already navigated away from (e.g. the user presses
+  "previous" inside the embed), the app follows the provider and navigates back — by design, the UI
+  always tracks what the embed is actually playing.
 - The Nxsha player runs inside a cross-origin iframe: its internal keys (play/pause while inside the
   player) belong to the iframe; the app's remote layer covers app navigation and player-page controls.
 - TMDb free-tier rate limits (~40 req/s shared) apply; the app caches aggressively and surfaces a

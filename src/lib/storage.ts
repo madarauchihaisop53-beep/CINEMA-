@@ -82,6 +82,7 @@ const KEYS = {
   progress: "cinema-plus:progress",
   settings: "cinema-plus:player-settings",
   privacy: "cinema-plus:privacy-shield",
+  active: "cinema-plus:active",
 } as const;
 
 /** Cross-component notification (storage events only fire across tabs). */
@@ -145,6 +146,9 @@ export function getRawProgress(): string {
 export function getRawSettings(): string {
   return storage()?.getItem(KEYS.settings) ?? "";
 }
+export function getRawActive(): string {
+  return storage()?.getItem(KEYS.active) ?? "";
+}
 
 /* ------------------------------- Watchlist ------------------------------- */
 
@@ -183,6 +187,103 @@ function getProgressMap(): ProgressMap {
   return map && typeof map === "object" && !Array.isArray(map) ? map : {};
 }
 
+/* ------------------- one active entry per series (CW) ------------------- */
+
+type ActiveMap = Record<string, string>; // seriesKey -> progress key
+
+function getActiveMap(): ActiveMap {
+  const map = safeParse<ActiveMap>(storage()?.getItem(KEYS.active) ?? null, {});
+  return map && typeof map === "object" && !Array.isArray(map) ? map : {};
+}
+
+function setActiveKey(seriesKey: string, progressKey: string): void {
+  const map = getActiveMap();
+  if (map[seriesKey] === progressKey) return;
+  map[seriesKey] = progressKey;
+  storage()?.setItem(KEYS.active, JSON.stringify(map));
+}
+
+function seriesKeyOfEntry(e: ProgressEntry): string {
+  return e.mediaType === "tv" ? `tv:${e.id}` : `movie:${e.id}`;
+}
+
+/**
+ * Continue Watching resolution — exactly ONE active entry per series/movie.
+ *
+ * The progress map keeps per-episode records (key `tv:{id}:{season}:{episode}`)
+ * so each episode retains its own resume point; the active map points at the
+ * episode currently being watched for that series. Starting another episode
+ * replaces the active pointer (the previous episode's own progress is kept for
+ * intentional resumptions, but never listed as a second Continue Watching card).
+ */
+export function computeContinueWatching(
+  map: ProgressMap,
+  active: ActiveMap,
+): ProgressEntry[] {
+  const latestBySeries = new Map<string, ProgressEntry>();
+  for (const e of Object.values(map)) {
+    if (!e || typeof e.id !== "number") continue;
+    const sk = seriesKeyOfEntry(e);
+    const prev = latestBySeries.get(sk);
+    if (!prev || (e.updatedAt ?? 0) > (prev.updatedAt ?? 0)) latestBySeries.set(sk, e);
+  }
+
+  const resolved: ProgressEntry[] = [];
+  for (const [sk, latest] of latestBySeries) {
+    const pointed = active[sk] ? map[active[sk]] : null;
+    const entry = pointed ?? latest;
+    if (entry && !entry.ended && entry.percent > 2 && entry.percent < 95) {
+      resolved.push(entry);
+    }
+  }
+  return resolved.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+}
+
+/**
+ * One-time-per-device cleanup + pointer migration (idempotent, safe):
+ *  - collapses legacy multi-episode Continue Watching duplicates by pointing
+ *    every series at its most recent episode (no watched data is deleted);
+ *  - drops never-played noise entries (0s / 0% / not ended) only.
+ */
+export function migrateProgressModel(): void {
+  const st = storage();
+  if (!st) return;
+  const map = getProgressMap();
+  const active = getActiveMap();
+  let changed = false;
+
+  // prune unstarted noise
+  for (const [k, e] of Object.entries(map)) {
+    if (e && !e.ended && (e.currentTime ?? 0) <= 0 && (e.percent ?? 0) <= 0) {
+      delete map[k];
+      if (active[seriesKeyOfEntry(e)] === k) delete active[seriesKeyOfEntry(e)];
+      changed = true;
+    }
+  }
+
+  // point each series at its most recent episode when missing/stale
+  const latestBySeries = new Map<string, string>();
+  for (const [k, e] of Object.entries(map)) {
+    if (!e || typeof e.id !== "number") continue;
+    const sk = seriesKeyOfEntry(e);
+    const prevKey = latestBySeries.get(sk);
+    const prev = prevKey ? map[prevKey] : null;
+    if (!prev || (e.updatedAt ?? 0) > (prev.updatedAt ?? 0)) latestBySeries.set(sk, k);
+  }
+  for (const [sk, k] of latestBySeries) {
+    if (!active[sk] || !map[active[sk]]) {
+      active[sk] = k;
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    st.setItem(KEYS.progress, JSON.stringify(map));
+    st.setItem(KEYS.active, JSON.stringify(active));
+    notify();
+  }
+}
+
 export function getProgress(key: string): ProgressEntry | null {
   return getProgressMap()[key] ?? null;
 }
@@ -211,6 +312,9 @@ export function saveProgress(entry: Omit<ProgressEntry, "key"> & { key?: string 
   const map = getProgressMap();
   map[key] = stored;
   storage()?.setItem(KEYS.progress, JSON.stringify(map));
+  // One active Continue Watching entry per series: starting/recording this
+  // episode replaces the previous active entry for the same series.
+  setActiveKey(seriesKeyOfEntry(stored), key);
   notify();
   return stored;
 }
@@ -218,8 +322,25 @@ export function saveProgress(entry: Omit<ProgressEntry, "key"> & { key?: string 
 export function removeProgress(key: string): void {
   const map = getProgressMap();
   if (key in map) {
+    const entry = map[key];
     delete map[key];
+    // clear active pointers referencing this entry
+    const active = getActiveMap();
+    for (const [sk, k] of Object.entries(active)) {
+      if (k === key) delete active[sk];
+    }
+    if (entry) {
+      const sk = seriesKeyOfEntry(entry);
+      if (!active[sk]) {
+        // re-point the series at its next most recent episode, if any
+        const fallback = Object.entries(map)
+          .filter(([, e]) => e && seriesKeyOfEntry(e) === sk)
+          .sort((a, b) => (b[1].updatedAt ?? 0) - (a[1].updatedAt ?? 0))[0];
+        if (fallback) active[sk] = fallback[0];
+      }
+    }
     storage()?.setItem(KEYS.progress, JSON.stringify(map));
+    storage()?.setItem(KEYS.active, JSON.stringify(active));
     notify();
   }
 }
@@ -234,11 +355,12 @@ export function allProgress(): ProgressEntry[] {
 }
 
 /**
- * Continue Watching: partially watched, not finished.
- * Only entries produced by real playback callbacks appear here.
+ * Continue Watching: one active entry per series/movie — partially watched,
+ * not finished. Only entries produced by real playback callbacks appear here.
  */
 export function getContinueWatching(): ProgressEntry[] {
-  return allProgress().filter((e) => !e.ended && e.percent > 2 && e.percent < 95);
+  migrateProgressModel();
+  return computeContinueWatching(getProgressMap(), getActiveMap());
 }
 
 /** Recently Watched: everything with recorded playback, newest first. */

@@ -255,3 +255,24 @@ export function mediaRefFromHistoryMedia(media: {
 export function mediaRefsEqual(a: NxshaMediaRef, b: NxshaMediaRef): boolean {
   return buildHistoryId(a) === buildHistoryId(b);
 }
+
+/** Stable per-series (or per-movie) identity used by Continue Watching. */
+export function seriesKeyOf(ref: NxshaMediaRef): string {
+  return ref.type === "movie" ? `movie:${normalizeId(ref.id)}` : `tv:${normalizeId(ref.id)}`;
+}
+
+export interface SessionStamp {
+  sessionId: string;
+  sequence: number;
+}
+
+/**
+ * Doc-recommended stale-event filter: "sessionId and increasing sequence help
+ * discard stale events". Events from a NEW session always reset the stamp;
+ * events from the current session must have a strictly increasing sequence.
+ */
+export function isNewerSessionEvent(prev: SessionStamp | null, event: SessionStamp): boolean {
+  if (!event.sessionId || !Number.isFinite(event.sequence)) return false;
+  if (!prev || prev.sessionId !== event.sessionId) return true;
+  return event.sequence > prev.sequence;
+}
