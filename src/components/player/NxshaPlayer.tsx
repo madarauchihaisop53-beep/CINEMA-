@@ -12,15 +12,21 @@
  * "When the embed navigates internally, callbacks preserve the opt-in
  * parameters but identify the newly active episode. Update your application
  * state…do not store a new episode under an old content key."
- *   - the documented raw postMessage channel + `onEvent` detect the switch
- *     immediately (progress is throttled to 5s; play/ready events are not);
+ *   - the documented raw postMessage channel detects switches immediately
+ *     (progress is throttled to 5s; play/ready events are not) and is the
+ *     authoritative save path: the SDK drops messages whose historyId rotates
+ *     after an internal navigation and ignores sessions that did not start
+ *     with `ready`, while the raw path keeps the wire's stamps intact;
  *   - progress is ALWAYS stored under the key of `event.media` (never the
  *     page's episode), so one episode's position can never leak into another;
  *   - resume-seek only happens for the episode the user intentionally opened
- *     (session media), and only from that exact episode's own saved progress;
+ *     (session media), only from that exact episode's own saved progress, and
+ *     never into the final moments of an episode (isResumableProgress);
  *   - when the embed has already navigated to the page's episode, the live
- *     session is kept (no iframe reload that would restart playback);
- *   - sessionId + sequence discard stale/duplicate events per channel.
+ *     session is kept (no iframe reload that would restart playback or lose
+ *     audio activation);
+ *   - sessionId + sequence + event-timestamp monotonicity discard stale and
+ *     duplicate events.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -32,6 +38,8 @@ import {
   mediaRefFromHistoryMedia,
   mediaRefsEqual,
   isNewerSessionEvent,
+  isResumableProgress,
+  decideProgressWrite,
   NxshaEmbedOptions,
   NXSHA_IFRAME_SANDBOX,
   NXSHA_ORIGIN,
@@ -72,6 +80,7 @@ interface PlayerSession {
   rawHandler: ((event: MessageEvent) => void) | null;
   rawStamp: SessionStamp | null;
   seekedKeys: Set<string>;
+  heldSuspect: Map<string, number>;
   cancelled: boolean;
 }
 
@@ -160,6 +169,11 @@ export function NxshaPlayer({
     // Fresh session (first load, manual episode pick, options change, retry).
     destroySession();
     navigatedRef.current = null;
+    // A fresh session must be a FRESH LOAD (per the docs: "A new iframe load
+    // creates a new player session"). The SDK skips re-setting an identical
+    // src, but the embed may have drifted to another episode internally while
+    // src stayed — so clear it to force a clean navigation.
+    iframe.removeAttribute("src");
 
     const newSession: PlayerSession = {
       media,
@@ -168,6 +182,7 @@ export function NxshaPlayer({
       rawHandler: null,
       rawStamp: null,
       seekedKeys: new Set(),
+      heldSuspect: new Map(),
       cancelled: false,
     };
     sessionRef.current = newSession;
@@ -215,28 +230,22 @@ export function NxshaPlayer({
             const key = progressKey(actual);
             if (newSession.seekedKeys.has(key)) return; // one resume-seek per session
             const saved = getProgress(key);
-            if (
-              saved &&
-              !saved.ended &&
-              saved.duration > 0 &&
-              saved.duration - saved.currentTime > 15 &&
-              saved.currentTime > 5
-            ) {
-              const ok = controller.seek(saved.currentTime);
+            if (isResumableProgress(saved)) {
+              const ok = controller.seek(saved!.currentTime);
               if (ok) {
                 newSession.seekedKeys.add(key);
-                setResumeNote(`Resuming from ${formatClock(saved.currentTime)}`);
+                setResumeNote(`Resuming from ${formatClock(saved!.currentTime)}`);
               }
             }
           },
           onProgress(event: NxshaHistoryEvent) {
             if (newSession.cancelled) return;
             // Progress SAVING and embed-navigation detection happen exclusively
-            // in the raw postMessage listener below: the SDK re-sequences and
-            // re-stamps events (dispatch-time values), so wire-level ordering
-            // cannot be trusted here, and its stale backlog (the session's
-            // original episode) would otherwise navigate backwards. These SDK
-            // callbacks only update status.
+            // in the raw postMessage listener below: the SDK drops messages
+            // whose historyId rotates after an internal navigation (and any
+            // session that did not start with `ready`), so the raw path — which
+            // preserves the wire's sessionId/sequence stamps — is authoritative.
+            // These SDK callbacks only update status.
             const actual = mediaRefFromHistoryMedia(event.media);
             if (!actual) return;
             if (mediaRefsEqual(actual, expectedRef.current) && event.playback) {
@@ -286,9 +295,27 @@ export function NxshaPlayer({
             if (!isCurrent) {
               handleEmbedNavigate(actual, Number(data.timestamp) || 0);
             }
-            if (data.event === "progress" && data.playback) {
-              storeEventProgress(data, actual, metaFor(actual), Number(data.timestamp) || 0);
-              if (isCurrent) setStatus("ready");
+            // Save EVERY timeline-bearing event (progress|play|pause|seeked|
+            // ended — the documented onProgress semantics). Storing `ended` is
+            // what keeps finished episodes out of resume. The first write for
+            // an episode with no saved progress is held until confirmed, so a
+            // stale flush labelled with the new episode can never park the
+            // previous episode's position in this episode's key.
+            if (data.playback && data.event !== "ready" && data.event !== "unsupported") {
+              const key = progressKey(actual);
+              const action = decideProgressWrite({
+                hasStoredEntry: !!getProgress(key),
+                seekedThisSession: newSession.seekedKeys.has(key),
+                currentTime: data.playback.currentTime,
+                heldTime: newSession.heldSuspect.get(key) ?? null,
+              });
+              if (action === "hold") {
+                newSession.heldSuspect.set(key, data.playback.currentTime);
+              } else {
+                newSession.heldSuspect.delete(key);
+                storeEventProgress(data, actual, metaFor(actual), Number(data.timestamp) || 0);
+                if (isCurrent) setStatus("ready");
+              }
             }
           } catch {
             /* hostile or malformed messages never break the page */

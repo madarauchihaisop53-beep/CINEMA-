@@ -19,8 +19,7 @@ import { episodeLabel } from "@/lib/format";
 import { usePlayerSettings } from "@/hooks/useLibrary";
 import { useFullscreenOrientation } from "@/hooks/useFullscreenOrientation";
 import { registerBackHandler } from "@/lib/back";
-import type { NxshaPlayerProps } from "./NxshaPlayer";
-import { playerSurface } from "./PlayerHost";
+import { NxshaPlayer } from "./NxshaPlayer";
 import { PlayerSettingsPanel } from "./PlayerSettings";
 import { EpisodeList } from "./EpisodeList";
 import { WatchlistButton } from "@/components/content/WatchlistButton";
@@ -123,29 +122,6 @@ export function WatchShell(props: WatchShellProps) {
     [router],
   );
 
-  // The player is rendered by the persistent PlayerHost and portaled into this
-  // slot, so the live Nxsha session survives Next.js page remounts on param
-  // change (auto-next must not restart playback).
-  const playerProps = useMemo<NxshaPlayerProps>(
-    () => ({
-      media,
-      options,
-      title,
-      episodeTitle: subtitle,
-      posterPath,
-      backdropPath,
-      onEmbedNavigate,
-    }),
-    [media, options, title, subtitle, posterPath, backdropPath, onEmbedNavigate],
-  );
-  const playerSlotRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const node = playerSlotRef.current;
-    if (!node) return;
-    playerSurface.mount(node, playerProps);
-    return () => playerSurface.unmount();
-  }, [playerProps]);
-
   const goEpisode = useCallback(
     (season: number, episode: number) => {
       if (!tv) return;
@@ -196,8 +172,15 @@ export function WatchShell(props: WatchShellProps) {
 
       {/* Player */}
       <div className="mx-auto w-full max-w-[1800px] px-2 sm:px-6 lg:px-10">
-        {/* Player slot — filled by PlayerHost (see PlayerHost.tsx). */}
-        <div ref={playerSlotRef} className="relative w-full" />
+        <NxshaPlayer
+          media={media}
+          options={options}
+          title={title}
+          episodeTitle={subtitle}
+          posterPath={posterPath}
+          backdropPath={backdropPath}
+          onEmbedNavigate={onEmbedNavigate}
+        />
       </div>
 
       {/* Controls */}

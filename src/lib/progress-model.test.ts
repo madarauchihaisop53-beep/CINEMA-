@@ -11,7 +11,13 @@ import {
   getRawProgress,
   getRawActive,
 } from "@/lib/storage";
-import { isNewerSessionEvent, seriesKeyOf, mediaRefsEqual } from "@/lib/nxsha";
+import {
+  isNewerSessionEvent,
+  seriesKeyOf,
+  mediaRefsEqual,
+  isResumableProgress,
+  decideProgressWrite,
+} from "@/lib/nxsha";
 
 // Minimal localStorage stub for node (same pattern as storage.test.ts).
 const store = new Map<string, string>();
@@ -196,5 +202,61 @@ describe("auto-next session stamps (stale/duplicate event filter)", () => {
       { type: "tv", id: 1399, season: 1, episode: 1 },
       { type: "tv", id: 1399, season: 1, episode: 2 },
     )).toBe(false);
+  });
+});
+
+describe("resume-seek gate (never load an episode at its ending)", () => {
+  it("resumes genuinely mid-episode progress", () => {
+    expect(isResumableProgress({ ended: false, currentTime: 1200, duration: 3600 })).toBe(true);
+    expect(isResumableProgress({ ended: false, currentTime: 500, duration: 600 })).toBe(true);
+  });
+
+  it("never resumes into the final moments ('stopped at the very ending')", () => {
+    // 20s before the end — the user's reported bug shape
+    expect(isResumableProgress({ ended: false, currentTime: 3580, duration: 3600 })).toBe(false);
+    // 3 minutes before the end of a long episode is already past the 95% line
+    expect(isResumableProgress({ ended: false, currentTime: 3500, duration: 3600 })).toBe(false);
+    // 29s remaining is below the 30s floor even if under 95%
+    expect(isResumableProgress({ ended: false, currentTime: 2371, duration: 2400 })).toBe(false);
+  });
+
+  it("refuses finished, empty, or missing progress", () => {
+    expect(isResumableProgress(null)).toBe(false);
+    expect(isResumableProgress(undefined)).toBe(false);
+    expect(isResumableProgress({ ended: true, currentTime: 100, duration: 3600 })).toBe(false);
+    expect(isResumableProgress({ ended: false, currentTime: 0, duration: 3600 })).toBe(false);
+    expect(isResumableProgress({ ended: false, currentTime: 10, duration: 0 })).toBe(false);
+  });
+});
+
+describe("progress write guard (stale flush cannot pollute a fresh episode)", () => {
+  const base = { hasStoredEntry: false, seekedThisSession: false, heldTime: null };
+
+  it("accepts normal writes for a known or intentionally seeked episode", () => {
+    expect(decideProgressWrite({ ...base, hasStoredEntry: true, currentTime: 3500 })).toBe("store");
+    expect(decideProgressWrite({ ...base, seekedThisSession: true, currentTime: 3500 })).toBe("store");
+  });
+
+  it("accepts a fresh start near 00:00 immediately", () => {
+    expect(decideProgressWrite({ ...base, currentTime: 4 })).toBe("store");
+    expect(decideProgressWrite({ ...base, currentTime: 29 })).toBe("store");
+  });
+
+  it("holds the first suspicious write for an unwatched episode", () => {
+    expect(decideProgressWrite({ ...base, currentTime: 3500 })).toBe("hold");
+  });
+
+  it("confirms continued playback at the held position", () => {
+    expect(decideProgressWrite({ ...base, currentTime: 3505, heldTime: 3500 })).toBe("store-late");
+    expect(decideProgressWrite({ ...base, currentTime: 3499, heldTime: 3500 })).toBe("store-late");
+  });
+
+  it("drops the held copy when real playback starts near the beginning", () => {
+    expect(decideProgressWrite({ ...base, currentTime: 3, heldTime: 3500 })).toBe("replace");
+    expect(decideProgressWrite({ ...base, currentTime: 25, heldTime: 3500 })).toBe("replace");
+  });
+
+  it("treats an inconsistent position as a fresh start", () => {
+    expect(decideProgressWrite({ ...base, currentTime: 120, heldTime: 3500 })).toBe("replace");
   });
 });

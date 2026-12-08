@@ -286,11 +286,17 @@ async function main() {
     // simulated switch. Block only the embed document — the history SDK script
     // still loads — so the synthetic documented messages are the only traffic.
     await ctx.route(/nxsha\.space\/embed\//, (route) => route.abort());
+    // Count real embed document requests: "session kept" means NO reload
+    // happened at all (a DOM-moved iframe reloads even with the same src).
+    let embedRequests = 0;
+    page.on("request", (req) => {
+      if (/nxsha\.space\/embed\/(movie|tv)\//.test(req.url())) embedRequests++;
+    });
     await goto(page, `${BASE}/watch/tv/1399/1/1`);
     await page.waitForSelector("#nxsha-player", { timeout: 30000 });
     await page.waitForTimeout(1500);
 
-    const srcBefore = await page.locator("#nxsha-player").getAttribute("src");
+    const loadsBefore = embedRequests;
     let synced = true;
     let srcKept = true;
     let isoOk = true;
@@ -336,8 +342,7 @@ async function main() {
         .then(() => true)
         .catch(() => false);
 
-      const srcAfter = await page.locator("#nxsha-player").getAttribute("src");
-      srcKept = (srcAfter ?? "") === (srcBefore ?? "");
+      srcKept = embedRequests === loadsBefore; // zero reloads: session + audio survive the page swap
 
       // Progress for the NEW episode is stored under its OWN key.
       await page.evaluate(() => {
@@ -412,10 +417,34 @@ async function main() {
     }
 
     check("auto-next: URL syncs to the new episode immediately", synced, `url=${page.url()}`);
-    check("auto-next: live player session kept (no reload)", srcKept);
+    check("auto-next: live player session kept (no reload, audio intact)", srcKept);
     check("episode progress isolation (own key, no leak)", isoOk, isoInfo);
     check("duplicate/stale auto-next events discarded", staleOk, `t=${staleInfo}`);
     check("Continue Watching: one active entry per series (replaced)", cwOk, cwInfo);
+
+    // Manual episode switch (real UI): exactly one fresh load, correct episode URL.
+    let manualOk = true;
+    let manualInfo = "";
+    try {
+      const before = embedRequests;
+      await page.getByRole("button", { name: /Previous episode/i }).click();
+      await page.waitForFunction(() => window.location.pathname === "/watch/tv/1399/1/1", null, {
+        timeout: 5000,
+      });
+      await page.waitForTimeout(1200);
+      const src = await page.evaluate(
+        () => document.getElementById("nxsha-player")?.getAttribute("src") ?? "",
+      );
+      manualInfo = `requests+${embedRequests - before} src=${src.slice(30, 62)}`;
+      manualOk =
+        embedRequests === before + 1 &&
+        src.includes("/embed/tv/1399/1/1") &&
+        !src.includes("/1%3A2");
+    } catch (err) {
+      manualOk = false;
+      manualInfo = String(err);
+    }
+    check("manual episode switch: one clean re-attach to the chosen episode", manualOk, manualInfo);
     await ctx.close();
   }
 

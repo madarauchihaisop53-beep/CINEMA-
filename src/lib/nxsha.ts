@@ -276,3 +276,47 @@ export function isNewerSessionEvent(prev: SessionStamp | null, event: SessionSta
   if (!prev || prev.sessionId !== event.sessionId) return true;
   return event.sequence > prev.sequence;
 }
+
+export interface SavedProgressLike {
+  ended: boolean;
+  currentTime: number;
+  duration: number;
+}
+
+/**
+ * Resume-seek gate (stricter than the documented minimum).
+ *
+ * The docs resume when `!ended && duration - currentTime > 15`. In practice a
+ * 15-second window still made finished-ish episodes "load at the ending", so
+ * also refuse to resume within the final 5% of an episode: stopping at "the
+ * very ending" now restarts the episode at 00:00 instead.
+ */
+export function isResumableProgress(saved: SavedProgressLike | null | undefined): boolean {
+  if (!saved || saved.ended) return false;
+  if (!Number.isFinite(saved.duration) || saved.duration <= 0) return false;
+  if (!Number.isFinite(saved.currentTime)) return false;
+  const remaining = saved.duration - saved.currentTime;
+  return saved.currentTime > 5 && remaining > 30 && saved.currentTime < saved.duration * 0.95;
+}
+
+export type ProgressWriteAction = "store" | "hold" | "store-late" | "replace";
+
+/**
+ * Guard against one-shot stale writes (e.g. a buffered flush from the previous
+ * episode arriving after an internal navigation and being labelled with the
+ * new episode). An episode with no stored progress and no resume-seek this
+ * session must start near 00:00, so the FIRST write above 30s is held until a
+ * follow-up event confirms real playback at that position.
+ */
+export function decideProgressWrite(input: {
+  hasStoredEntry: boolean;
+  seekedThisSession: boolean;
+  currentTime: number;
+  heldTime: number | null;
+}): ProgressWriteAction {
+  if (input.hasStoredEntry || input.seekedThisSession) return "store";
+  if (input.heldTime === null) return input.currentTime > 30 ? "hold" : "store";
+  if (input.currentTime <= 30) return "replace"; // genuine fresh start — drop the held copy
+  if (input.currentTime >= input.heldTime - 2) return "store-late"; // playback confirmed here
+  return "replace"; // inconsistent — treat as a fresh start
+}

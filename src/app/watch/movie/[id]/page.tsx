@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getMovieDetails, TmdbError, yearOf } from "@/lib/tmdb";
-import { WatchShell } from "@/components/player/WatchShell";
+import { WatchDataRegistrar } from "@/components/player/WatchSurface";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,7 @@ export default async function WatchMoviePage({ params }: Props) {
   }
 
   return (
-    <WatchShell
+    <WatchDataRegistrar
       media={{ type: "movie", id: movie.id }}
       title={movie.title}
       subtitle={movie.tagline || undefined}
