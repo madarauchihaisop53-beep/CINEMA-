@@ -2,9 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getMovieDetails, TmdbError, yearOf } from "@/lib/tmdb";
 import { WatchDataRegistrar } from "@/components/player/WatchSurface";
-import { categorizeTitle, nxshaPlayback } from "@/lib/providers/router";
-import type { PlaybackDescriptor } from "@/lib/providers/types";
-import { resolveTmdbToAniList } from "@/lib/anilist";
 
 export const dynamic = "force-dynamic";
 
@@ -34,35 +31,9 @@ export default async function WatchMoviePage({ params }: Props) {
     throw err;
   }
 
-  // Strict provider routing: anime movies go to MegaPlay (never NXSHA);
-  // everything else plays through NXSHA. Resolution failure still stays on
-  // MegaPlay (the player shows an honest error) — no cross-provider fallback.
-  let playback: PlaybackDescriptor = nxshaPlayback();
-  const category = categorizeTitle({
-    mediaType: "movie",
-    genres: movie.genres,
-    originalLanguage: movie.original_language,
-  });
-  if (category === "anime") {
-    const resolved = await resolveTmdbToAniList({
-      mediaType: "movie",
-      title: movie.title,
-      originalTitle: movie.original_title,
-      year: Number(yearOf(movie)) || undefined,
-    }).catch(() => null);
-    playback = {
-      provider: "megaplay",
-      anilistId: resolved?.anilistId ?? null,
-      idMal: resolved?.idMal ?? null,
-      episode: resolved?.episode ?? 1,
-      matchedTitle: resolved?.entryTitle ?? null,
-    };
-  }
-
   return (
     <WatchDataRegistrar
       media={{ type: "movie", id: movie.id }}
-      playback={playback}
       title={movie.title}
       subtitle={movie.tagline || undefined}
       overview={movie.overview}
