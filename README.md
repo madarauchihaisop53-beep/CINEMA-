@@ -168,7 +168,7 @@ in-memory cache, 429 handling). Verified: no key bytes appear in any client bund
   TMDb→card mapping, formatters.
 - `npm run build` — production build passes (17 routes) with TypeScript checks.
 - `npm run lint` — 0 errors, 0 warnings.
-- `node scripts/e2e-smoke.mjs` — **51/51 Playwright E2E checks pass** against the production server:
+- `node scripts/e2e-smoke.mjs` — **53/53 Playwright E2E checks pass** against the production server:
   all 18 routes render with zero console errors or failed requests; TV remote flow (arrow focus
   movement, OK opens titles, Back returns — including deep links staying inside the app and drawers
   consuming Back first); instant search; watchlist persistence; the Nxsha iframe loading a real
@@ -181,7 +181,8 @@ in-memory cache, 429 handling). Verified: no key bytes appear in any client bund
   switch producing exactly one clean re-attach to the chosen episode);
   **strict provider separation** (anime episodes and anime movies stream through MegaPlay
   with zero NXSHA requests, movies and TV series stream through NXSHA with zero MegaPlay
-  requests, the documented sub|dub switch reloads the embed, documented MegaPlay events
+  requests, the documented sub|dub switch reloads the embed, MegaPlay's iframe carries no
+  sandbox (its documented requirement) while NXSHA's keeps its sandbox, documented MegaPlay events
   sync progress and trigger auto-next on `complete`, foreign-origin events are rejected);
   **fullscreen orientation** (mobile locks landscape once, desktop untouched, unlock on exit);
   the mobile pill-shaped glass bottom tab bar (5 destinations, active state, navigation) and the
@@ -248,6 +249,12 @@ CINEMA+ uses exactly two playback/content providers, with a hard boundary betwee
   MAL/AniList endpoints), then TMDb seasons map onto sequel entries (handling split-cour
   seasons) to produce the exact MegaPlay episode number. Resolution runs on the server; the
   Anikoto companion API is called server-side only (per its documented rate limits).
+- **Iframe policy**: the MegaPlay embed carries **no sandbox attribute** — the provider's
+  player detects any sandbox and refuses to run ("Remove sandbox to use it"; their documented
+  embed example is a bare `<iframe … allowfullscreen>`). Fullscreen/autoplay/picture-in-picture
+  are granted through the `allow` Permissions-Policy attribute instead, and the integration stays
+  pinned to the trusted `https://megaplay.buzz` origin (fixed URL builders + origin-checked
+  messages). NXSHA's iframe keeps its own sandbox unchanged (verified in E2E both ways).
 - **Playback features**: audio-language **sub|dub** selector (documented parameter), progress
   tracking + Continue Watching sync via the documented events (`time`/`watching-log`), episode
   completion via `complete` (marks finished + hides the Continue Watching card), and app-side

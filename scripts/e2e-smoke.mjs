@@ -576,6 +576,15 @@ async function main() {
       `src=${src} nxshaRequests=${requests.nxsha}`,
     );
 
+    // Sandbox polarity: MegaPlay's player refuses sandboxed frames (documented
+    // requirement — their embed example carries no sandbox attribute), while
+    // NXSHA's iframe must KEEP its sandbox.
+    const sandboxState = await page.evaluate(() => {
+      const mega = document.getElementById("megaplay-player");
+      return mega ? mega.hasAttribute("sandbox") : null;
+    });
+    check("MegaPlay iframe carries NO sandbox attribute (provider requirement)", sandboxState === false, `hasSandbox=${sandboxState}`);
+
     // Sub/Dub is MegaPlay's documented audio-language switch.
     const megaBefore = requests.megaplay;
     await page.getByRole("button", { name: "dub", exact: true }).click();
@@ -659,10 +668,19 @@ async function main() {
     await page.waitForSelector("#nxsha-player", { timeout: 30000 });
     src = (await page.getAttribute("#nxsha-player", "src")) ?? "";
     let megaPlayers = await page.locator("#megaplay-player").count();
+    const nxshaSandboxed = await page.evaluate(() => {
+      const el = document.getElementById("nxsha-player");
+      return el ? el.getAttribute("sandbox") : null;
+    });
     check(
       "movies never touch MegaPlay (NXSHA only)",
       src.includes("nxsha.space/embed/movie/550") && megaPlayers === 0 && requests.megaplay === megaFrozen,
       `src=${src.slice(0, 60)} megaRequests=${requests.megaplay}`,
+    );
+    check(
+      "NXSHA iframe KEEPS its sandbox (only MegaPlay changed)",
+      typeof nxshaSandboxed === "string" && nxshaSandboxed.includes("allow-scripts"),
+      `sandbox=${nxshaSandboxed}`,
     );
 
     // TV series → NXSHA only.

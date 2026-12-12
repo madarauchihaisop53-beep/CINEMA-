@@ -48,9 +48,17 @@ export const MEGAPLAY_CATEGORIES: readonly ContentCategory[] = ["anime"];
 
 export type MegaPlayLanguage = "sub" | "dub";
 
-/** Same Brave-style sandbox as the Nxsha player: no pop-ups, no top navigation. */
-export const MEGAPLAY_IFRAME_SANDBOX =
-  "allow-scripts allow-same-origin allow-forms allow-presentation allow-downloads";
+// MEGAPLAY NOTE (2026-12-12): MegaPlay's embed must NOT carry a sandbox
+// attribute at all. Their documented embed example (https://megaplay.buzz/api)
+// is a bare <iframe … allowfullscreen>, and the player detects any sandbox and
+// refuses to run ("Opss! Sandboxed our player is not allowed. Remove sandbox to
+// use it.") — no combination of sandbox values is permitted. Fullscreen,
+// autoplay and picture-in-picture are granted via the separate `allow`
+// Permissions-Policy attribute instead. The integration stays restricted to the
+// trusted MegaPlay origin: the src is built only by the helpers below (fixed
+// https://megaplay.buzz base) and player messages are accepted only from that
+// origin (parseMegaPlayMessage). NXSHA's iframe keeps its own sandbox.
+export const MEGAPLAY_IFRAME_ALLOW = "autoplay; fullscreen; encrypted-media; picture-in-picture";
 
 function assertMegaPlayCategory(category: ContentCategory): void {
   if (category !== "anime") {
@@ -248,7 +256,9 @@ export const MegaPlayProvider = {
   name: MEGAPLAY_PROVIDER_NAME,
   categories: MEGAPLAY_CATEGORIES,
   origin: MEGAPLAY_ORIGIN,
-  iframeSandbox: MEGAPLAY_IFRAME_SANDBOX,
+  /** Never sandbox this iframe — the provider refuses sandboxed frames. */
+  iframeSandbox: null,
+  iframeAllow: MEGAPLAY_IFRAME_ALLOW,
 
   assertCategory: assertMegaPlayCategory,
 

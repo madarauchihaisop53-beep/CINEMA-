@@ -22,7 +22,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MegaPlayProvider,
-  MEGAPLAY_IFRAME_SANDBOX,
+  MEGAPLAY_IFRAME_ALLOW,
   parseMegaPlayMessage,
   type MegaPlayLanguage,
 } from "@/lib/providers/megaplay-provider";
@@ -207,8 +207,13 @@ export function MegaPlayPlayer(props: MegaPlayPlayerProps) {
               key={`${variant}-${language}-${episode}-${reloadToken}`}
               src={embedUrl}
               title={`${meta.title} — MegaPlay`}
-              sandbox={MEGAPLAY_IFRAME_SANDBOX}
-              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+              // No sandbox attribute: MegaPlay's player detects a sandbox and
+              // refuses to run ("Remove sandbox to use it") — their documented
+              // embed example carries none. Permissions (fullscreen, autoplay,
+              // picture-in-picture) come from `allow` instead. The frame is
+              // pinned to the trusted megaplay.buzz origin (URL builders +
+              // origin-checked messages), and NXSHA's iframe keeps its sandbox.
+              allow={MEGAPLAY_IFRAME_ALLOW}
               allowFullScreen
               onLoad={() => setStatus((s) => (s === "loading" ? "ready" : s))}
               className="absolute inset-0 h-full w-full border-0"
