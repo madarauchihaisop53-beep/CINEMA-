@@ -158,7 +158,7 @@ in-memory cache, 429 handling). Verified: no key bytes appear in any client bund
 
 ## Testing performed
 
-- `npm test` — **70/70 unit tests pass**: Privacy Shield URL/tracker rules, Nxsha URL generation (all documented params, ISO 639-1
+- `npm test` — **94/94 unit tests pass**: Privacy Shield URL/tracker rules, Nxsha URL generation (all documented params, ISO 639-1
   validation, history IDs, unplayable IDs), storage (progress/continue/recent/watchlist/settings),
   the episode-state model (progress isolation between episodes, one active Continue Watching entry
   per series with safe legacy migration, movie independence), auto-next session stamps (stale and
@@ -168,7 +168,7 @@ in-memory cache, 429 handling). Verified: no key bytes appear in any client bund
   TMDb→card mapping, formatters.
 - `npm run build` — production build passes (17 routes) with TypeScript checks.
 - `npm run lint` — 0 errors, 0 warnings.
-- `node scripts/e2e-smoke.mjs` — **43/43 Playwright E2E checks pass** against the production server:
+- `node scripts/e2e-smoke.mjs` — **51/51 Playwright E2E checks pass** against the production server:
   all 18 routes render with zero console errors or failed requests; TV remote flow (arrow focus
   movement, OK opens titles, Back returns — including deep links staying inside the app and drawers
   consuming Back first); instant search; watchlist persistence; the Nxsha iframe loading a real
@@ -179,6 +179,10 @@ in-memory cache, 429 handling). Verified: no key bytes appear in any client bund
   counted at the network level — so playback and audio continue, per-episode progress isolation,
   duplicate/stale event discard, one Continue Watching entry per series, and a manual episode
   switch producing exactly one clean re-attach to the chosen episode);
+  **strict provider separation** (anime episodes and anime movies stream through MegaPlay
+  with zero NXSHA requests, movies and TV series stream through NXSHA with zero MegaPlay
+  requests, the documented sub|dub switch reloads the embed, documented MegaPlay events
+  sync progress and trigger auto-next on `complete`, foreign-origin events are rejected);
   **fullscreen orientation** (mobile locks landscape once, desktop untouched, unlock on exit);
   the mobile pill-shaped glass bottom tab bar (5 destinations, active state, navigation) and the
   logo-adjacent Search pill. Generates the responsive screenshots in `docs/preview/`
@@ -221,6 +225,48 @@ Three defects in the first release were root-caused and fixed against the offici
    Locking is limited to touch-first devices: desktop and Smart TV fullscreen behaviour is
    untouched, and unsupported devices (e.g. iOS Safari, which has no `orientation.lock`) degrade
    gracefully with no errors.
+
+## Strict content provider separation
+
+CINEMA+ uses exactly two playback/content providers, with a hard boundary between them
+(enforced in `src/lib/providers/` and covered by unit + E2E tests):
+
+| Category | Provider | API (all documented, nothing invented) |
+|---|---|---|
+| Movies, TV series + episodes | **NXSHA** (`nxsha.space`) | embed URLs + history SDK/`nxsha:history` channel (per the Nxsha history guide) |
+| Anime (movies, series, episodes) | **MegaPlay** (`megaplay.buzz`) | `/stream/ani/{anilistId}/{ep}/{sub\|dub}`, `/stream/mal/{malId}/{ep}/{sub\|dub}`, `/stream/s-2/{episode_embed_id}/{sub\|dub}` + documented `postMessage` events (`time`/`complete`/`error`/`watching-log`) |
+
+- **Anime** follows the existing Anime category definition (TMDb Animation genre 16 +
+  Japanese original language), so anime movies are anime too; Western animation stays TV/movie → NXSHA.
+- **Routing** (`src/lib/providers/router.ts`) selects the provider from the category and
+  nothing else. There is **no cross-provider fallback anywhere**: a failed anime stream shows
+  an honest error state (MegaPlay's docs state some titles are not yet mapped to MAL/AniList
+  IDs) and never retries NXSHA; NXSHA failures never touch MegaPlay. `ProviderIsolationError`
+  makes cross-category use a hard error.
+- **Episode resolution** (server-side, `src/lib/anilist.ts`): TMDb titles are resolved to the
+  AniList franchise chain (AniList GraphQL — the documented ID source for MegaPlay's
+  MAL/AniList endpoints), then TMDb seasons map onto sequel entries (handling split-cour
+  seasons) to produce the exact MegaPlay episode number. Resolution runs on the server; the
+  Anikoto companion API is called server-side only (per its documented rate limits).
+- **Playback features**: audio-language **sub|dub** selector (documented parameter), progress
+  tracking + Continue Watching sync via the documented events (`time`/`watching-log`), episode
+  completion via `complete` (marks finished + hides the Continue Watching card), and app-side
+  **auto-next** on `complete`. Same-origin policy: only `https://megaplay.buzz` messages count.
+
+Known limitations (documented provider behavior, not bugs):
+
+- **Anime cannot be resumed at a saved timestamp** — MegaPlay's documented API exposes no
+  seek/start-at parameter, so reopening an anime episode starts at 00:00 (progress tracking,
+  Continue Watching and completion still work fully). NXSHA titles resume exactly as before.
+- **MegaPlay coverage gap** — per MegaPlay's docs, "not every show is synced or mapped to MAL
+  and AniList IDs yet"; unmapped titles show an error state with a retry (which tries the other
+  documented MegaPlay ID mapping — MAL vs AniList — before failing).
+- **Season/episode mapping is best-effort** for irregular franchise layouts (mixed
+  specials/OVA seasons, TMDb seasons that don't align with AniList entries); specials
+  (season 0) are never mapped. The resolved AniList entry's title is shown in the player
+  ("via …") so a mapping is always visible.
+- **Anime auto-next loads the next episode fresh** (MegaPlay has no session-keeping protocol,
+  unlike NXSHA's kept live session).
 
 ## Environment variables
 

@@ -13,6 +13,7 @@ import {
   NxshaEmbedOptions,
   buildNxshaDownloadUrl,
 } from "@/lib/nxsha";
+import type { PlaybackDescriptor } from "@/lib/providers/types";
 import type { TmdbSeasonDetails, TmdbSeasonSummary } from "@/lib/tmdb";
 import { tmdbImageUrl } from "@/lib/images";
 import { episodeLabel } from "@/lib/format";
@@ -20,6 +21,7 @@ import { usePlayerSettings } from "@/hooks/useLibrary";
 import { useFullscreenOrientation } from "@/hooks/useFullscreenOrientation";
 import { registerBackHandler } from "@/lib/back";
 import { NxshaPlayer } from "./NxshaPlayer";
+import { MegaPlayPlayer } from "./MegaPlayPlayer";
 import { PlayerSettingsPanel } from "./PlayerSettings";
 import { EpisodeList } from "./EpisodeList";
 import { WatchlistButton } from "@/components/content/WatchlistButton";
@@ -35,6 +37,8 @@ interface TvContext {
 
 export interface WatchShellProps {
   media: NxshaMediaRef;
+  /** Strict provider routing: nxsha for movies/TV, megaplay for anime. */
+  playback: PlaybackDescriptor;
   title: string;
   subtitle?: string;
   overview?: string;
@@ -170,17 +174,30 @@ export function WatchShell(props: WatchShellProps) {
         </div>
       </div>
 
-      {/* Player */}
+      {/* Player — strict provider separation: MegaPlay for anime, NXSHA for movies/TV. */}
       <div className="mx-auto w-full max-w-[1800px] px-2 sm:px-6 lg:px-10">
-        <NxshaPlayer
-          media={media}
-          options={options}
-          title={title}
-          episodeTitle={subtitle}
-          posterPath={posterPath}
-          backdropPath={backdropPath}
-          onEmbedNavigate={onEmbedNavigate}
-        />
+        {props.playback.provider === "megaplay" ? (
+          <MegaPlayPlayer
+            media={media}
+            anilistId={props.playback.anilistId}
+            idMal={props.playback.idMal}
+            episode={props.playback.episode}
+            matchedTitle={props.playback.matchedTitle}
+            meta={{ title, episodeTitle: subtitle, posterPath: posterPath ?? null, backdropPath: backdropPath ?? null }}
+            autoNextEnabled={settings.autoplayNext !== false}
+            onAutoNext={() => nav?.next && goEpisode(nav.next.season, nav.next.episode)}
+          />
+        ) : (
+          <NxshaPlayer
+            media={media}
+            options={options}
+            title={title}
+            episodeTitle={subtitle}
+            posterPath={posterPath}
+            backdropPath={backdropPath}
+            onEmbedNavigate={onEmbedNavigate}
+          />
+        )}
       </div>
 
       {/* Controls */}
@@ -227,15 +244,17 @@ export function WatchShell(props: WatchShellProps) {
           >
             ⚙️ Player settings
           </button>
-          <a
-            href={buildNxshaDownloadUrl(media)}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-tv-focus
-            className="glass rounded-xl px-5 py-3 text-sm font-semibold text-zinc-300 hover:bg-white/10 hover:text-white"
-          >
-            Download options ↗
-          </a>
+          {props.playback.provider === "nxsha" && (
+            <a
+              href={buildNxshaDownloadUrl(media)}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-tv-focus
+              className="glass rounded-xl px-5 py-3 text-sm font-semibold text-zinc-300 hover:bg-white/10 hover:text-white"
+            >
+              Download options ↗
+            </a>
+          )}
         </div>
 
         {overview && (

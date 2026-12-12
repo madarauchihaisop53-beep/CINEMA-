@@ -9,7 +9,8 @@
  *   5. Auto-next sync + episode state isolation + Continue Watching replacement
  *   6. Fullscreen orientation (mobile landscape lock / restore)
  *   7. Mobile bottom tab bar + header layout
- *   8. Responsive screenshots (TV 1920, desktop 1440, mobile 390)
+ *   8. Strict provider separation: anime → MegaPlay only, movies/TV → NXSHA only
+ *   9. Responsive screenshots (TV 1920, desktop 1440, mobile 390)
  */
 
 import { chromium } from "playwright";
@@ -547,7 +548,137 @@ async function main() {
     await ctx.close();
   }
 
-  /* ---------- 9. screenshots ---------- */
+  /* ---------- 9. strict provider separation (NXSHA vs MegaPlay) ---------- */
+  {
+    const { ctx, page } = await newPage(browser, { width: 1280, height: 800 });
+    // Provider documents are blocked so synthetic documented events are the
+    // only playback traffic; request counting proves which provider each
+    // category touches (and that the other is never used as fallback).
+    await ctx.route(/nxsha\.space\/embed\//, (route) => route.abort());
+    await ctx.route(/megaplay\.buzz\/stream\//, (route) => route.abort());
+    const requests = { nxsha: 0, megaplay: 0 };
+    page.on("request", (req) => {
+      const u = req.url();
+      if (/nxsha\.space\/embed\//.test(u)) requests.nxsha++;
+      if (/megaplay\.buzz\/stream\//.test(u)) requests.megaplay++;
+    });
+
+    // Anime TV episode (Attack on Titan S1E1) → MegaPlay only.
+    await goto(page, `${BASE}/watch/tv/1429/1/1`);
+    await page.waitForSelector("#megaplay-player", { timeout: 30000 });
+    let src = (await page.getAttribute("#megaplay-player", "src")) ?? "";
+    let nxshaPlayers = await page.locator("#nxsha-player").count();
+    check(
+      "anime episode streams through MegaPlay only (NXSHA never used)",
+      /^https:\/\/megaplay\.buzz\/stream\/(ani|mal)\/\d+\/1\/sub$/.test(src) &&
+        requests.nxsha === 0 &&
+        nxshaPlayers === 0,
+      `src=${src} nxshaRequests=${requests.nxsha}`,
+    );
+
+    // Sub/Dub is MegaPlay's documented audio-language switch.
+    const megaBefore = requests.megaplay;
+    await page.getByRole("button", { name: "dub", exact: true }).click();
+    await page.waitForTimeout(500);
+    src = (await page.getAttribute("#megaplay-player", "src")) ?? "";
+    check(
+      "MegaPlay audio-language switch (sub → dub) reloads the embed",
+      /\/dub$/.test(src) && requests.megaplay === megaBefore + 1,
+      `src=${src} +${requests.megaplay - megaBefore}`,
+    );
+
+    // Documented events: progress syncs to Continue Watching storage.
+    await page.evaluate(() => {
+      const frame = document.getElementById("megaplay-player");
+      const fire = (data) =>
+        window.dispatchEvent(
+          new MessageEvent("message", { origin: "https://megaplay.buzz", source: frame.contentWindow, data }),
+        );
+      fire({ event: "time", time: 10, duration: 1000, percent: 0.01 });
+      fire({ event: "time", time: 200, duration: 1000, percent: 0.2 });
+      fire(JSON.stringify({ type: "watching-log", currentTime: 210, duration: 1000 }));
+    });
+    await page.waitForTimeout(500);
+    const saved = await page.evaluate(() => localStorage.getItem("cinema-plus:progress") || "");
+    check(
+      "MegaPlay progress events sync Continue Watching storage (own key)",
+      saved.includes('"tv:1429:1:1"') && saved.includes('"currentTime":210'),
+      saved.slice(0, 120),
+    );
+
+    // Documented `complete` event → episode completion + app-side auto-next.
+    await page.evaluate(() => {
+      const frame = document.getElementById("megaplay-player");
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: "https://megaplay.buzz",
+          source: frame.contentWindow,
+          data: { event: "complete" },
+        }),
+      );
+    });
+    const autoNext = await page
+      .waitForFunction(() => window.location.pathname === "/watch/tv/1429/1/2", null, { timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    const endedSaved = await page.evaluate(() => localStorage.getItem("cinema-plus:progress") || "");
+    check(
+      "MegaPlay complete → finished state + auto-next episode",
+      autoNext && endedSaved.includes('"ended":true'),
+      `autoNext=${autoNext}`,
+    );
+
+    // Wrong-origin events must be ignored (documented production check).
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: "https://evil.example",
+          data: { event: "time", time: 9999, duration: 1000, percent: 1 },
+        }),
+      );
+    });
+    await page.waitForTimeout(300);
+    const afterSpoof = await page.evaluate(() => localStorage.getItem("cinema-plus:progress") || "");
+    check("MegaPlay events from foreign origins are rejected", !afterSpoof.includes('"currentTime":9999'), "");
+
+    // Anime movie (Spirited Away) → MegaPlay too.
+    await goto(page, `${BASE}/watch/movie/129`);
+    await page.waitForSelector("#megaplay-player", { timeout: 30000 });
+    src = (await page.getAttribute("#megaplay-player", "src")) ?? "";
+    check(
+      "anime movie streams through MegaPlay only",
+      /^https:\/\/megaplay\.buzz\/stream\/(ani|mal)\/\d+\/1\/(sub|dub)$/.test(src) && requests.nxsha === 0,
+      `src=${src} nxshaRequests=${requests.nxsha}`,
+    );
+
+    // From here on, only NXSHA pages: the MegaPlay counter must stay frozen.
+    const megaFrozen = requests.megaplay;
+
+    // Regular movie → NXSHA only (MegaPlay never used as fallback).
+    await goto(page, `${BASE}/watch/movie/550`);
+    await page.waitForSelector("#nxsha-player", { timeout: 30000 });
+    src = (await page.getAttribute("#nxsha-player", "src")) ?? "";
+    let megaPlayers = await page.locator("#megaplay-player").count();
+    check(
+      "movies never touch MegaPlay (NXSHA only)",
+      src.includes("nxsha.space/embed/movie/550") && megaPlayers === 0 && requests.megaplay === megaFrozen,
+      `src=${src.slice(0, 60)} megaRequests=${requests.megaplay}`,
+    );
+
+    // TV series → NXSHA only.
+    await goto(page, `${BASE}/watch/tv/1399/1/1`);
+    await page.waitForSelector("#nxsha-player", { timeout: 30000 });
+    src = (await page.getAttribute("#nxsha-player", "src")) ?? "";
+    check(
+      "TV series never touch MegaPlay (NXSHA only)",
+      src.includes("nxsha.space/embed/tv/1399/1/1") && requests.megaplay === megaFrozen,
+      `src=${src.slice(0, 60)}`,
+    );
+
+    await ctx.close();
+  }
+
+  /* ---------- 10. screenshots ---------- */
   const shots = [
     ["home-tv-1920.png", { width: 1920, height: 1080 }, "/", 2500],
     ["movie-details-tv-1920.png", { width: 1920, height: 1080 }, "/movie/550", 2000],

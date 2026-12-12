@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTvDetails, getTvSeason, TmdbError, yearOf } from "@/lib/tmdb";
 import { WatchDataRegistrar } from "@/components/player/WatchSurface";
+import { categorizeTitle, nxshaPlayback } from "@/lib/providers/router";
+import type { PlaybackDescriptor } from "@/lib/providers/types";
+import { resolveTmdbToAniList, type SeasonPlanInput } from "@/lib/anilist";
 
 export const dynamic = "force-dynamic";
 
@@ -38,9 +41,44 @@ export default async function WatchTvPage({ params }: Props) {
   const seasonData = await getTvSeason(show.id, seasonNum).catch(() => null);
   const episodeMeta = seasonData?.episodes.find((e) => e.episode_number === episodeNum) ?? null;
 
+  // Strict provider routing: anime series/episodes go to MegaPlay (never
+  // NXSHA); everything else plays through NXSHA. Resolution failure still
+  // stays on MegaPlay (honest error state) — no cross-provider fallback.
+  let playback: PlaybackDescriptor = nxshaPlayback();
+  const category = categorizeTitle({
+    mediaType: "tv",
+    genres: show.genres,
+    originalLanguage: show.original_language,
+  });
+  if (category === "anime") {
+    const seasons: SeasonPlanInput[] = show.seasons
+      .filter((s) => s.season_number > 0)
+      .map((s) => ({
+        seasonNumber: s.season_number,
+        episodeCount: (s.season_number === seasonNum ? (seasonData?.episodes.length ?? s.episode_count) : s.episode_count) || 1,
+        airYear: s.air_date ? Number(s.air_date.slice(0, 4)) || null : null,
+      }));
+    const resolved = await resolveTmdbToAniList({
+      mediaType: "tv",
+      title: show.name,
+      originalTitle: show.original_name,
+      seasons,
+      seasonNumber: seasonNum,
+      episodeNumber: episodeNum,
+    }).catch(() => null);
+    playback = {
+      provider: "megaplay",
+      anilistId: resolved?.anilistId ?? null,
+      idMal: resolved?.idMal ?? null,
+      episode: resolved?.episode ?? episodeNum,
+      matchedTitle: resolved?.entryTitle ?? null,
+    };
+  }
+
   return (
     <WatchDataRegistrar
       media={{ type: "tv", id: show.id, season: seasonNum, episode: episodeNum }}
+      playback={playback}
       title={show.name}
       subtitle={episodeMeta?.name ?? `Season ${seasonNum}, Episode ${episodeNum}`}
       overview={episodeMeta?.overview || show.overview}
